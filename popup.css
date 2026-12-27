@@ -1,0 +1,35 @@
+html{background:var(--wash)}
+body{width:390px;min-height:0;height:auto;max-height:580px;padding:0 14px;font:13px var(--font-mono)}
+body>*{flex-shrink:0}
+header,footer{min-height:42px}
+nav{justify-content:center;margin:8px auto 14px}
+nav button{font-size:13px;padding:8px 12px}
+article, #unlock:not([hidden]){background:var(--paper);padding:13px;border:var(--border);box-shadow:var(--shadow);margin:8px 4px 12px 0}
+article{max-height:375px;overflow:auto}
+h2{font:900 28px/1.1 var(--font-display);letter-spacing:-.04em;margin:0 0 9px}
+p,label{font:500 14px/1.35 var(--font-body);white-space:normal;overflow-wrap:anywhere}
+p{margin:6px 0 11px}
+input,select{width:100%;min-width:0;background:var(--paper);border:var(--border-fine);color:var(--ink);font:500 14px var(--font-body);padding:6px;border-radius:2px}
+input{color:var(--ballpoint)}
+label,article>button,#records>div,#reviewList>div{display:block;margin:8px 0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0}
+#rows .bar{flex-wrap:nowrap}
+#rows input:first-child{width:42%}
+#rows label{flex:1}
+#rows label input{margin-top:4px}
+button:not(nav button,.key),a{color:var(--ballpoint);text-decoration:underline;padding:4px 0}
+button.key{background:var(--ballpoint);color:var(--paper);padding:8px 12px;margin-bottom:4px}
+button:disabled{opacity:.55;cursor:default}
+#records>div,#reviewList>div{padding-top:7px;border-top:var(--perforation);overflow-wrap:anywhere}
+#records img{max-width:100%;max-height:180px;display:block;margin:auto}
+#origin,#status,#copies{overflow-wrap:anywhere}
+#copies a{display:block}
+#status{padding:7px 0;font-size:12px}
+#status.error{color:var(--correction)}
+#security button{margin:12px 0}
+#kind{font-weight:700}
+small{display:block;line-height:1.5;color:var(--muted)}
+#desk[hidden],#unlock[hidden],[hidden]{display:none!important}
+#copies img{display:block;max-width:150px;max-height:110px;margin:6px auto}
+#reviewList select{margin-top:5px}
+#reviewList label{display:block}

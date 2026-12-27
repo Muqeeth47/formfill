@@ -1,0 +1,15 @@
+.vercel/
+.env
+.env.*
+*.log
+node_modules/
+__pycache__/
+/formfill/
+/form*.png
+/popup-preview.png
+/release.json
+/CONTEXT.md
+/launch.js
+*.dastavez
+*.zip
+!/dastavez/Dastavez-Chrome.zip

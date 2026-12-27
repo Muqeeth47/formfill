@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>Dastavez</title>
+<link rel="stylesheet" href="desk.css"><link rel="stylesheet" href="popup.css">
+<script defer src="files.js"></script><script defer src="processing.js"></script>
+<script defer src="fields.js"></script><script defer src="vault.js"></script><script defer src="popup.js"></script>
+</head><body>
+<header><strong><img src="mark.svg" width="27" height="27" alt="">Dastavez</strong><button id="lock" hidden>Lock</button></header>
+<form hidden id="unlock"><h2>Your files are locked.</h2><label>Vault passphrase<input type="password" id="phrase" required></label><button class="key">Unlock</button></form>
+<div id="desk" hidden>
+<nav><button>Fill</button><button>Details</button><button>Files</button><button>Backup</button></nav>
+<select id="kind" aria-label="Current profile"><option>Government / KYC</option><option>Job application</option><option>Academic</option><option>Custom</option></select>
+<article id="fillPage">
+<h2>Check before filling.</h2><b id="origin"></b>
+<p>The site can read or upload selected data immediately. You submit the form yourself.</p>
+<div id="reviewList"></div><div id="copies"></div>
+<div class="bar"><button id="scan">Scan again</button><button class="key" id="apply" disabled>Fill selected</button></div>
+</article>
+<article id="editor" hidden>
+<form id="detailsForm"><div id="rows"></div>
+<div class="bar"><button type="button" id="add">+ Another field</button><button class="key">Save details</button></div></form>
+</article>
+<article id="cabinet" hidden>
+<h2>My files</h2>
+<label>Document type<select id="category"><option>Photo</option><option>Signature</option><option>Resume</option><option>ID</option><option>Transcript</option><option>Certificate</option></select></label>
+<input id="file" type="file" hidden accept=".png,.jpg,.jpeg,.webp,.pdf">
+<button id="import" class="key">+ Add a file</button>
+<div id="records"></div>
+</article>
+<article id="security" hidden>
+<h2>Keep a spare copy.</h2>
+<p id="state"></p>
+<p>Back up before removing this extension. Keep the passphrase somewhere safe. There is no recovery service.</p>
+<label>Passphrase (12+ characters)<input id="secret" type="password" autocomplete="new-password"></label>
+<label>Repeat for a new passphrase<input id="repeat" type="password" autocomplete="new-password"></label>
+<button id="protect" class="key">Encrypt vault</button>
+<button id="export">Download encrypted backup</button>
+<input id="backup" type="file" accept=".dastavez" hidden>
+<button id="restore">Restore with backup passphrase</button>
+<button id="forget">Forget site field choices</button>
+</article>
+</div>
+<footer role="status" id="status">Opening local files…</footer>
+</body></html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dastavez — You've typed this before.</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="desk.css">
+<script defer src="files.js"></script>
+<script defer src="processing.js"></script>
+<script defer src="desk.js"></script>
+<script defer src="profile.js"></script>
+<script defer src="fields.js"></script><script defer src="site.js"></script><body>
+<header>
+  <strong><img width="30" height="30" src="mark.svg" alt="">Dastavez</strong>
+  <button class="link" id="edit">My details</button><button class="link" id="privacy">Privacy</button>
+  <a href="https://github.com/Muqeeth47/formfill">GitHub ↗</a>
+</header>
+<main>
+  <section aria-label="Interactive sample application">
+    <nav aria-label="Sample profiles">
+      <button>Government</button><button>Job</button><button>Academic</button><button>Custom</button>
+    </nav>
+    <div class="scene">
+      <div class="folder">
+        <button class="resume" aria-label="Resume"><b>Riya Rao</b><hr>EDUCATION<hr><hr>EXPERIENCE<hr><hr><hr></button>
+        <button class="signature" aria-label="Signature"><svg viewBox="0 0 150 54" aria-label="Sample signature" role="img"><path d="M8 47Q40 -8 28 20T18 42Q12 23 45 12T26 33Q32 30 42 44L54 23Q40 58 65 19Q43 74 73 21Q54 39 73 33L86 20Q70 58 102 9L82 43Q107 -5 135 9Q144 20 96 32L129 47M19 49L136 29"/></svg></button>
+        <button class="photo" aria-label="Photo"><img src="portrait.svg" alt="Sample passport photo of Riya Rao"></button>
+        <button class="pocket" aria-label="My files"><span>01 / OPEN MY FILES &nearr;</span><b>Riya Rao</b></button>
+        <svg class="clip" viewBox="0 0 40 90" aria-hidden="true"><path d="M15 39V11C15 1 35 1 35 11V67C35 91 5 91 5 67V23C5 7 25 7 25 23V63C25 73 15 73 15 63V27"/></svg>
+      </div>
+      <div class="action">
+        <button class="key" id="open">My files</button><em>Try it here</em>
+        <button id="fill" class="key">Fill form →</button>
+        <svg viewBox="0 0 200 60" aria-hidden="true"><path stroke-dasharray="6 7" d="M5 6C32 53 110 61 113 30C115 9 78 24 103 40Q139 62 194 6"/><path d="M175 11L195 4L190 23"/></svg>
+      </div>
+      <div class="sheet">
+        <div class="heading"><b id="title"></b><small>SAMPLE</small></div>
+        <div id="fields"></div>
+        <button id="requirement"></button>
+        <input type="file" multiple hidden id="attachments" aria-label="Sample attachments">
+        <div id="downloads" hidden></div>
+        <strong id="stamp" hidden>FILLED</strong>
+      </div>
+    </div>
+    <dialog id="drawer" aria-label="Sample documents">
+      <div class="drawer-head"><b>My files</b><button id="back">Back to form &times;</button></div>
+      <div class="desk-files">
+        <div id="list"></div>
+        <div id="preview"></div>
+        <div id="detail">
+          <b id="filename"></b>
+          <output id="spec"></output>
+          <a id="save" download>Download</a>
+          <button class="link" id="replace">Try your own photo</button>
+          <input type="file" hidden id="upload" accept="image/jpeg,image/png,image/webp">
+          <button id="settings" class="link">File limits</button><button class="key" id="use">Resize &amp; fill</button>
+        </div>
+      </div>
+    </dialog>
+    <div id="work" hidden aria-hidden="true"><div id="piece"></div><b id="measure"></b></div>
+  </section>
+  <p id="caption" aria-live="polite"></p>
+  <h1>You’ve typed this before.</h1>
+  <div class="intro">
+    <div><p>Save your details and files in Chrome. Dastavez resizes the photo,<br> fills the blanks and lets you review every attachment.</p>
+    <small>save your details → open a form → <kbd>Dastavez</kbd> → review</small></div>
+    <a class="key source" href="https://github.com/Muqeeth47/formfill"><img src="mark.svg" width="30" height="30" alt=""><span>View on GitHub ↗<small>Local extension preview</small></span></a>
+  </div>
+</main>
+<footer><span>© Dastavez</span><button class="link" id="reset">Clear desk</button><button class="link" id="how">Install guide</button><span>WEDEVIT</span></footer>
+<dialog id="sizes">
+  <form id="sizeForm">
+    <h2>What does the portal allow?</h2>
+    <div id="pixels">
+      <label>Width (px)<input required id="width" type="number" min="1" max="4096"></label>
+      <label>Height (px)<input required id="height" type="number" min="1" max="4096"></label>
+      <label>Minimum KB<input required id="min" type="number" min="0" max="15000"></label>
+    </div>
+    <label>Maximum KB<input required id="max" type="number" min="1" max="25000"></label>
+    <p id="sizeNote"></p>
+    <div class="tools"><button type="button" id="defaultLimits">Defaults</button><button class="key">Apply limits</button></div>
+  </form>
+</dialog>
+<dialog id="profile">
+  <form id="details">
+    <div class="drawer-head"><b id="profileName"></b><button type="button" id="closeProfile">Close ×</button></div>
+    <p>Use your own details for this tab. Leave any field blank to skip it.</p>
+    <div id="profileRows"></div>
+    <button class="key">Use my details</button>
+  </form>
+</dialog>
+<dialog id="review">
+  <form id="confirmSite">
+    <div class="drawer-head"><b>Review fields</b><button type="button" id="closeReview">Cancel</button></div>
+    <strong id="site"></strong>
+    <p>The site can read these details and files immediately. Nothing is submitted by Dastavez.</p>
+    <div id="reviewRows"></div>
+    <button class="key" id="send">Fill selected fields</button>
+  </form>
+</dialog>
+<button id="target" class="key" hidden>Review site fields</button>
+
+<dialog id="info"><h2>Your files stay here.</h2><p>This demo clears on reload. The Chrome extension saves your vault on this device. You can protect it with a passphrase. Downloads are separate. In the extension, a site can read or upload what you choose to fill immediately. Dastavez never submits the form.</p><form method="dialog"><button class="key">Back to the desk</button></form></dialog>
+<dialog id="install"><h2>Put Dastavez in Chrome</h2>
+<ol><li>Download the Chrome ZIP. Extract it into a folder you’ll keep.</li>
+<li>Open <b>chrome://extensions</b> in desktop Chrome. Enable Developer mode and choose <b>Load unpacked</b>.</li>
+<li>Select the folder containing manifest.json. Pin Dastavez from the extensions menu.</li>
+<li>Open a form, click Dastavez and add your details and files. Review the destination before filling.</li></ol>
+<p>Updating? Back up first. Replace files in the same folder and click Reload.</p>
+<form method="dialog"><button class="key">Got it</button></form></dialog>
+</body>
+</html>
+

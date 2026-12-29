@@ -5,75 +5,96 @@
   const plain=text=>text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
   const seconds=ms=>(ms/1000).toFixed(1)+' s';
   let race=null;
-  function bar(who,ms,scale){
+  function bar(who,ms){
     const row=box.querySelector('[data-who='+who+']');
-    row.querySelector('i').style.width=Math.min(100,ms/scale*100)+'%';
-    row.querySelector('output').textContent=ms?seconds(ms):'–';
+    row.querySelector('i').style.width=Math.min(100,ms/Math.max(12000,race?.you||0,ms)*100)+'%';
+    row.querySelector('output').textContent=seconds(ms);
   }
-  function finish(text,label='Race again'){
+  function finish(text){
     if(race)cancelAnimationFrame(race.frame);
     race=null;
     $('fields').querySelectorAll('.trace').forEach(x=>x.remove());
+    $('fields').querySelectorAll('input').forEach(x=>{x.readOnly=false;x.removeAttribute('aria-description');});
+    $('fields').querySelectorAll('.wrong').forEach(x=>x.classList.remove('wrong'));
     sheet.classList.remove('racing');
-    go.textContent=label;
+    go.textContent='Race again';
     if(text)$('raceText').textContent=text;
   }
   function tick(){
     if(!race)return;
-    if(race.start){
-      const now=race.you||performance.now()-race.start,bot=race.bot?performance.now()-race.bot:0;
-      const scale=Math.max(12000,now,bot);
-      bar('you',now,scale);bar('bot',bot,scale);
-    }
+    if(!race.bot)bar('bot',performance.now()-race.go);
+    else if(race.start){race.you=performance.now()-race.start;bar('you',race.you);bar('bot',race.bot);}
     race.frame=requestAnimationFrame(tick);
   }
-  function begin(){
+  // Dastavez goes first, on the real form and files, to set the time to beat.
+  async function begin(){
     choose(current);
-    const values=profiles[current][2],rows=[...$('fields').children];
-    const left=rows.map((row,i)=>({row,input:row.querySelector('input'),want:values[i]})).filter(x=>x.want);
-    if(!left.length){$('raceText').textContent='Add some details to this form first, then race.';return;}
-    for(const {row,want} of left){
-      const trace=document.createElement('span');
-      trace.className='trace';trace.textContent=want;trace.setAttribute('aria-hidden','true');
-      row.append(trace);
-    }
-    race={left,start:0,you:0,bot:0};
-    for(const x of left)x.input.setAttribute('aria-description','Type: '+x.want);
-    sheet.classList.add('racing');
+    if(!profiles[current][2].some(Boolean)){$('raceText').textContent='Add some details to this form first, then race.';return;}
+    const mine=race={go:performance.now(),bot:0,start:0,you:0,left:[]};
     go.textContent='Stop';
-    bar('you',0,1);bar('bot',0,1);
-    $('raceText').textContent='Trace the grey answers on the form. The clock starts with your first letter.';
-    caption('Go on, type it all again.');
-    left[0].input.focus();
+    bar('you',0);bar('bot',0);
+    $('raceText').textContent='Dastavez goes first, files included. Watch its clock.';
+    $('fields').querySelectorAll('input').forEach(x=>{x.readOnly=true;});
     tick();
-  }
-  async function hand(you){
-    const mine=race;
-    mine.you=you;
-    $('raceText').textContent='You took '+seconds(you)+'. Now Dastavez, with the files too.';
-    await new Promise(done=>setTimeout(done,700));
-    if(race!==mine)return;
-    choose(current);
-    mine.bot=performance.now();
     await start();
     if(race!==mine)return;
-    const bot=performance.now()-mine.bot;
     if($('stamp').hidden){finish('Dastavez could not finish that one. Check the file, then race again.');return;}
-    const scale=Math.max(12000,you,bot);
-    bar('you',you,scale);bar('bot',bot,scale);
-    const gap=you-bot;
-    finish(Math.abs(gap)<100?'A dead heat, and Dastavez prepared the files as well.':gap>0?'Dastavez was '+seconds(gap)+' faster, and it prepared the files.':'You won by '+seconds(-gap)+'! Dastavez prepared the files as well, though.');
+    mine.bot=performance.now()-mine.go;
+    bar('bot',mine.bot);
+    $('raceText').textContent='Dastavez took '+seconds(mine.bot)+'. Your turn next…';
+    await new Promise(done=>setTimeout(done,900));
+    if(race===mine)yourTurn();
+  }
+  function yourTurn(){
+    choose(current);
+    const rows=[...$('fields').children];
+    race.left=rows.map((row,i)=>({row,input:row.querySelector('input'),want:profiles[current][2][i]})).filter(x=>x.want);
+    for(const x of race.left){
+      const trace=document.createElement('span'),typed=document.createElement('i'),rest=document.createElement('span');
+      trace.className='trace';trace.setAttribute('aria-hidden','true');trace.append(typed,rest);
+      Object.assign(x,{trace,typed,rest});
+      x.input.setAttribute('aria-description','Type: '+x.want);
+      x.input.addEventListener('scroll',()=>{trace.scrollLeft=x.input.scrollLeft;});
+      x.row.append(trace);guide(x);
+    }
+    sheet.classList.add('racing');
+    $('raceText').textContent='Your turn. '+seconds(race.bot)+' to beat. Type the grey words; your clock starts with the first letter.';
+    caption('Go on, type it all again.');
+    race.left[0].input.focus();
+  }
+  // The grey words always carry on after what has been typed, so the two never overlap.
+  // After a slip they show what should come next from the last correct letter.
+  function guide(x){
+    const value=x.input.value,mine=[...plain(value)],want=[...x.want];
+    let at=0,right=0;
+    while(at<want.length&&right<mine.length){
+      const letter=plain(want[at]);
+      if(letter&&letter!==mine[right])break;
+      if(letter)right++;
+      at++;
+    }
+    while(at<want.length&&!plain(want[at])&&/[^\p{L}\p{M}\p{N}]$/u.test(value))at++;
+    x.done=plain(value)===plain(x.want);
+    x.typed.textContent=value;
+    x.rest.textContent=x.done?'':want.slice(at).join('');
+    x.row.classList.toggle('right',x.done);
+    x.row.classList.toggle('wrong',right<mine.length);
+    x.trace.scrollLeft=x.input.scrollLeft;
+  }
+  function result(){
+    const you=performance.now()-race.start,bot=race.bot,gap=you-bot;
+    race.you=you;bar('you',you);bar('bot',bot);
+    finish(Math.abs(gap)<100?'A dead heat, and Dastavez prepared the files as well.':gap>0?'You took '+seconds(you)+'. Dastavez was '+seconds(gap)+' faster, and it prepared the files.':'You won by '+seconds(-gap)+'! Dastavez prepared the files as well, though.');
+    box.scrollIntoView({block:'nearest',behavior:reduced.matches?'auto':'smooth'});
   }
   $('fields').addEventListener('input',e=>{
-    if(!race||race.you||!e.isTrusted)return;
+    const item=race?.left.find(x=>x.input===e.target);
+    if(!item||!e.isTrusted)return;
     race.start||=performance.now();
-    const item=race.left.find(x=>x.input===e.target);
-    if(!item)return;
-    item.done=plain(item.input.value)===plain(item.want);
-    item.row.classList.toggle('right',item.done);
-    const next=race.left.find(x=>!x.done);
-    caption(next?race.left.filter(x=>x.done).length+' of '+race.left.length+' done':'Phew.');
-    if(!next){item.input.blur();hand(performance.now()-race.start);}
+    guide(item);
+    const next=race.left.find(x=>!x.done),done=race.left.filter(x=>x.done).length;
+    caption(!next?'Phew.':item.row.classList.contains('wrong')?'A slip. Fix the red word to carry on.':done+' of '+race.left.length+' done');
+    if(!next){item.input.blur();result();}
     else if(item.done)next.input.focus();
   });
   $('fields').addEventListener('keydown',e=>{

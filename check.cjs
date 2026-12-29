@@ -27,12 +27,12 @@ const links=await p.locator('a[href]').evaluateAll(list=>list.map(a=>a.getAttrib
 for(const link of links)if(link.startsWith('#'))assert.equal(await p.locator(link).count(),1,link);
 assert.equal(await p.locator('footer .made a').getAttribute('href'),'https://www.wedevit.in/');
 assert.equal(await p.locator('footer .made a').textContent(),'DEVIT.');
-// The race: typed by hand first, then filled with the files.
-await p.locator('nav button').first().click();await p.click('#raceGo');
+// The race: Dastavez fills first with the files, then the visitor types.
+await p.locator('nav button').first().click();await p.click('#raceGo');await p.waitForSelector('#stamp:not([hidden])',{timeout:12000});await p.waitForSelector('.racing',{timeout:12000});
 const answers=['riya rao','14 june 2001','kurnool','designer'];
 for(const [i,text] of answers.entries()){await p.waitForFunction(n=>document.activeElement.id==='field-'+n,i);await p.keyboard.type(text);}
 await p.locator('#raceText').filter({hasText:/faster|You won|dead heat/}).waitFor({timeout:12000});
-assert.ok(await p.isVisible('#stamp'));assert.match(await p.innerText('.lanes'),/You\s+\d+\.\d s\s+Dastavez\s+\d+\.\d s/);
+assert.match(await p.innerText('.lanes'),/You\s+\d+\.\d s\s+Dastavez\s+\d+\.\d s/);
 assert.equal(await p.locator('.trace').count(),0);
 await p.click('#raceGo');await p.locator('nav button').nth(1).click();
 assert.match(await p.innerText('#raceText'),/stopped/);assert.equal(await p.locator('.trace').count(),0);

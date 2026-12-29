@@ -80,18 +80,20 @@ footer .made a{font-weight:700}
 #race h2{font:800 24px/1.2 var(--font-body);margin:0 0 4px}
 #race p{font:450 16px/1.45 var(--font-body);margin:0;min-height:2.9em}
 .lanes{display:grid;gap:10px}
-.lanes div{display:grid;grid-template-columns:76px minmax(0,1fr) 58px;gap:10px;align-items:center;font-size:15px}
+.lanes div{display:grid;grid-template-columns:76px minmax(0,1fr) 72px;gap:10px;align-items:center;font-size:15px}
 .lanes span{height:18px;background:var(--wash);border:var(--border-fine);border-radius:var(--radius-small);overflow:hidden}
 .lanes i{display:block;height:100%;width:0;background:var(--ink)}
-.lanes [data-who=bot] i{background:var(--ballpoint)}
-.lanes output{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.lanes [data-who=bot] i{background:var(--marker)}
+.lanes [data-who=bot] output{background:var(--marker);border-color:var(--ink)}
+.lanes output{font-weight:700;text-align:center;padding:3px 4px;border:1.5px solid transparent;border-radius:var(--radius-small);white-space:nowrap;font-variant-numeric:tabular-nums}
 #raceGo{min-height:48px;min-width:176px;background:var(--ballpoint);color:var(--paper);font-size:16px}
 #fields>div{position:relative}
-#fields .trace{grid-column:2;grid-row:1;padding:1px 2px;font:600 1.22em var(--font-note);color:#7b818b;pointer-events:none;white-space:nowrap;overflow:hidden}
+#fields .trace{grid-column:2;grid-row:1;padding:1px 2px;font:600 1.22em var(--font-note);color:#7b818b;pointer-events:none;white-space:pre;overflow:hidden}
+#fields .trace i{visibility:hidden;font-style:normal}
 .racing #fields label{grid-column:1;grid-row:1}
 .racing #fields input{grid-column:2;grid-row:1;z-index:1}
-.racing .right .trace{visibility:hidden}
 .racing .right input{color:var(--stamp);border-color:var(--stamp)}
+.racing .wrong input{color:var(--correction);border-color:var(--correction)}
 .folder .photo,.folder .signature,.folder .resume{cursor:grab;touch-action:pan-y;user-select:none}
 .folder.lifting{z-index:3}
 .folder .held{cursor:grabbing;transition:none;z-index:4;box-shadow:8px 8px 0 var(--ink)}

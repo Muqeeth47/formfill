@@ -4,6 +4,8 @@ body>*{flex-shrink:0}
 header,footer{min-height:42px}
 nav{justify-content:center;margin:8px auto 14px}
 nav button{font-size:13px;padding:8px 12px}
+nav button:hover{transform:none}
+nav button:not([aria-pressed=true]):hover{background:var(--wash)}
 article, #unlock:not([hidden]){background:var(--paper);padding:13px;border:var(--border);box-shadow:var(--shadow);margin:8px 4px 12px 0}
 article{max-height:375px;overflow:auto}
 h2{font:900 28px/1.1 var(--font-display);letter-spacing:-.04em;margin:0 0 9px}
@@ -48,9 +50,6 @@ textarea{display:block;width:100%;border:var(--border-fine);font:15px var(--font
 #extras .entry{border-left:2px solid var(--ballpoint);padding:0 5px}
 #editor .bar{margin-bottom:1px}
 body.portable{width:min(100%,660px);max-height:none;min-height:100dvh;justify-content:center;margin:auto;padding:10px 14px}
-.portable article{max-height:max(270px,calc(100dvh - 255px))}
-.portable #rows{max-height:max(110px,calc(100dvh - 450px))}
-.portable #editor{max-height:none}
 .portable #reviewList textarea{margin-top:5px}
 .portable #reviewList select{margin:10px 0}
 .portable #reviewList a{display:block}
@@ -76,9 +75,6 @@ body.portable{width:min(100%,660px);max-height:none;min-height:100dvh;justify-co
 #detach,#lock{margin-left:12px}
 body:not(.portable) #dropHint{display:none}
 body.detached{width:min(100%,900px);justify-content:flex-start}
-.detached article{max-height:none}
-.detached #rows{max-height:none}
-.detached #editor{overflow:visible}
 dialog#cropper{width:min(100%,380px);max-height:100%;margin:auto;padding:12px 14px;border:var(--border);background:var(--paper);overflow:auto}
 #cropper h2{font-size:22px;margin-bottom:6px}
 #cropper::backdrop{background:rgb(21 23 28/.6)}
@@ -94,3 +90,49 @@ dialog#guard{width:min(100%,380px);max-height:100%;margin:auto;padding:14px;bord
 #guard::backdrop{background:rgb(21 23 28/.6)}
 body:has(#guard[open]){min-height:430px}
 @media(max-width:420px){.portable nav button{padding:8px 7px}.portable #editor .key{padding:7px}}
+/* One look for every dropdown. Browsers without styled lists keep their own list. */
+select{appearance:none;padding-right:32px;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2315171c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 11px center;text-overflow:ellipsis;cursor:pointer;border-radius:var(--radius)}
+select:hover:not(:disabled){background-color:var(--wash)}
+#who{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;margin:0 4px 6px 0}
+#who select{min-height:46px;margin:0;padding-left:12px;border:var(--border);box-shadow:var(--shadow-small);font-size:16px;font-weight:700}
+#who:has(#kind[hidden]) #person{grid-column:1/-1}
+/* Full page and window: the tabs, box and message line keep their places on every tab. */
+body.portable{height:100dvh;min-height:440px;justify-content:flex-start;margin-block:0}
+.portable #desk:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
+.portable #desk>nav{align-self:center;flex:none}
+.portable #who{flex:none}
+.portable #desk>article:not([hidden]){flex:1;min-height:0;max-height:none;overflow:auto;scrollbar-gutter:stable}
+.portable #rows{max-height:none;overflow:visible}
+.portable #detailsForm>.bar{position:sticky;bottom:-13px;margin-bottom:-6px;padding:8px 0 10px;background:var(--paper);border-top:var(--border-fine);z-index:1}
+body.web{max-width:760px;width:100%;padding-top:12px;max-height:920px}
+.portable #status{flex:none;box-sizing:border-box;height:56px;overflow:auto}
+#home{display:inline-flex;align-items:center;min-height:44px;font-size:15px}
+#aside{padding:2px 0 4px}
+dialog#personBox{width:min(100% - 24px,380px);margin:auto;padding:16px;border:var(--border);background:var(--paper)}
+#personBox h2{font-size:26px}
+#personBox::backdrop{background:rgb(21 23 28/.6)}
+#personBox label input:not([type=checkbox]){margin-top:5px;font-size:16px;padding:9px}
+#personSame{display:flex;gap:8px;align-items:center}
+#personSame input{width:auto;accent-color:var(--ballpoint)}
+#personError:empty{display:none}
+#personError{color:var(--correction)}
+#personBox .bar{justify-content:flex-end;gap:16px}
+#personRemove{margin-right:auto;color:var(--correction)!important}
+body:has(#personBox[open]){min-height:380px}
+@supports(appearance:base-select){
+ select,::picker(select){appearance:base-select}
+ select{display:flex;align-items:center}
+ select::picker-icon{display:none}
+ ::picker(select){margin:5px 0;padding:4px;background:var(--paper);color:var(--ink);border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow);max-height:min(340px,70vh)}
+ option{display:block;min-height:0;padding:9px 11px 9px 32px;border-radius:var(--radius-small);font:500 14px/1.35 var(--font-body);white-space:normal;overflow-wrap:anywhere;cursor:pointer;position:relative}
+ option::checkmark{position:absolute;left:11px;color:var(--ballpoint);font-weight:700}
+ option:hover,option:focus-visible{background:var(--wash);outline:0}
+ option:focus-visible{box-shadow:inset 0 0 0 2px var(--ballpoint)}
+ option:checked{font-weight:700}
+ #who option{font-size:16px;padding-block:10px}
+ #kind::picker(select),#person::picker(select){min-width:min(290px,88vw)}
+ #person .tool{color:var(--ballpoint);font-size:15px}
+ #person .tool:not(.tool + .tool){border-top:var(--perforation);margin-top:4px}
+ #kind option::after{content:attr(data-note);display:block;font:450 14px/1.35 var(--font-body);color:var(--muted)}
+ #kind option:first-child{border-bottom:var(--perforation);margin-bottom:4px;border-radius:var(--radius-small) var(--radius-small) 0 0}
+}

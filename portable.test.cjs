@@ -35,7 +35,7 @@ const server=require('http').createServer((req,res)=>{
  assert.equal(await p.evaluate(()=>data.profiles[0].length),0);
  for(const i of [0,1,2,3]){
   await tab('Details');
-  if(i)await p.selectOption('#kind',{index:i});
+  await p.selectOption('#kind',String(i));
   await p.waitForFunction(n=>data.active===n,i);
   if(i!==3){
     await p.fill('#search','Email');

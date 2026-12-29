@@ -27,7 +27,7 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
    const f=document.forms[0];
    return {fields:scan.fields.map(f=>[f.key,f.label,f.options]),done,submits,changes,g:f.g.value,ms:f.ms.value,relocate:f.relocate.checked,tc:f.tc.checked,st:f.st.value,dob:f.dob.value,cv:f.resume.files[0]?.name};
   });
-  assert.deepEqual(out.fields,[['g','Gender','Male / Female'],['relocate','Willing to relocate',''],['resume','resume',''],['st','State',''],['dob','Born','']]);
+  assert.deepEqual(out.fields,[['g','Gender','Male / Female'],['relocate','Willing to relocate',''],['resume','Resume',''],['st','State',''],['dob','Born','']]);
   assert.deepEqual([out.done,out.submits,out.changes,out.g,out.ms,out.relocate,out.tc,out.st,out.dob,out.cv],[5,0,5,'2','s',true,false,'Andhra Pradesh','04-07-2001','cv.pdf']);
   console.log('Radio, checkbox, styled upload and agreement checks passed.');
  }finally{await browser.close()}

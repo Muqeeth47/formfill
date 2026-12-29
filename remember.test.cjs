@@ -41,6 +41,7 @@ const server=require('node:http').createServer((q,r)=>{r.setHeader('Content-Type
   assert.equal(await p.evaluate(()=>answersFor(data,0).find(a=>a.name==='Date of birth').value),'04/07/2001');
   console.log('Old vault opens, upgrades and keeps every answer');
   // One profile can differ, then go back.
+  await p.selectOption('#kind','1');await p.waitForFunction(()=>data.active===1);
   await tab('Details');await p.fill('#search','Phone');
   const phone=p.locator('.entry').filter({has:p.getByLabel('Phone',{exact:true})});
   await phone.locator('.scope').click();await p.getByLabel('Phone',{exact:true}).fill('111');

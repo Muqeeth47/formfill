@@ -27,6 +27,25 @@ const links=await p.locator('a[href]').evaluateAll(list=>list.map(a=>a.getAttrib
 for(const link of links)if(link.startsWith('#'))assert.equal(await p.locator(link).count(),1,link);
 assert.equal(await p.locator('footer .made a').getAttribute('href'),'https://www.wedevit.in/');
 assert.equal(await p.locator('footer .made a').textContent(),'DEVIT.');
+// The race: typed by hand first, then filled with the files.
+await p.locator('nav button').first().click();await p.click('#raceGo');
+const answers=['riya rao','14 june 2001','kurnool','designer'];
+for(const [i,text] of answers.entries()){await p.waitForFunction(n=>document.activeElement.id==='field-'+n,i);await p.keyboard.type(text);}
+await p.locator('#raceText').filter({hasText:/faster|You won|dead heat/}).waitFor({timeout:12000});
+assert.ok(await p.isVisible('#stamp'));assert.match(await p.innerText('.lanes'),/You\s+\d+\.\d s\s+Dastavez\s+\d+\.\d s/);
+assert.equal(await p.locator('.trace').count(),0);
+await p.click('#raceGo');await p.locator('nav button').nth(1).click();
+assert.match(await p.innerText('#raceText'),/stopped/);assert.equal(await p.locator('.trace').count(),0);
+// Dropping a paper on the form fills it. Dropping it elsewhere does nothing.
+await p.setViewportSize({width:1280,height:720});
+const mid=async s=>{const b=await p.locator(s).boundingBox();return [b.x+b.width/2,b.y+b.height/2];};
+for(const [to,filled] of [['nav',false],['.sheet',true]]){
+ await p.mouse.move(...await mid('.photo'));await p.mouse.down();await p.mouse.move(...await mid(to),{steps:6});await p.mouse.up();
+ if(filled)await p.waitForSelector('#stamp',{timeout:9000});else{await p.waitForTimeout(300);assert.ok(await p.isHidden('#stamp'));}
+ assert.equal(await p.locator('#drawer').evaluate(d=>d.open),false);
+}
+assert.equal(await p.locator('#title').innerText(),'Government application');
+await p.click('#reset');
 console.log('interactions OK')
 await p.setViewportSize({width:1280,height:720});
 await p.locator('nav button').first().click();

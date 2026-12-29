@@ -25,10 +25,13 @@ const one=require('node:http').createServer(page),two=require('node:http').creat
   const tabId=await worker.evaluate(async()=>(await chrome.tabs.query({active:true}))[0].id);
   const denied=await worker.evaluate(id=>chrome.scripting.executeScript({target:{tabId:id},func:()=>1}).then(()=>'allowed',()=>'denied'),tabId);
   assert.equal(denied,'denied');
-  await trigger();
-  p=await context.newPage();
+  // The toolbar button opens one window with its own title bar, however often it is clicked.
+  const shown=context.waitForEvent('page');await trigger();p=await shown;
   p.on('pageerror',e=>errors.push(e.message));
-  await p.goto('chrome-extension://'+id+'/popup.html?tab='+tabId+'&panel=2');
+  await p.waitForSelector('#desk:not([hidden])');assert.equal(new URL(p.url()).search,'?tab='+tabId);
+  const boxes=()=>worker.evaluate(async()=>(await chrome.windows.getAll({windowTypes:['popup']})).length);
+  assert.equal(await boxes(),1);await trigger();await p.waitForTimeout(400);assert.equal(await boxes(),1);
+  await p.locator('nav button',{hasText:'Files'}).click();
   const tab=name=>p.locator('nav button',{hasText:name}).click();
   const has=(sel,text)=>p.locator(sel).filter({hasText:text}).waitFor();
   await p.waitForSelector('#cabinet:not([hidden])');
@@ -37,7 +40,7 @@ const one=require('node:http').createServer(page),two=require('node:http').creat
   await heading('Filling: Form');await heading('127.0.0.1');await title('^\\d+ · Form \\| Dastavez$');
   await form.evaluate(()=>document.title='Visa \u202e application');await title('· Visa application \\|');
   await form.evaluate(()=>document.title='');await title('· 127\\.0\\.0\\.1');
-  assert.equal(await p.isVisible('#detach'),false);
+  assert.equal(await p.isVisible('#detach'),true);assert.ok(!/another window/.test(await p.innerText('#source')));
   // Drag and drop
   await p.evaluate(async()=>{const {file}=await drawing(portrait,300,400,'dropped.jpg');const t=new DataTransfer();t.items.add(file);document.body.dispatchEvent(new DragEvent('drop',{dataTransfer:t,bubbles:true,cancelable:true}));});
   await has('#status','Saved dropped.jpg');
@@ -57,7 +60,7 @@ const one=require('node:http').createServer(page),two=require('node:http').creat
   await p.click('#apply');await has('#status','page changed. Scan again');
   await p.click('#scan');await p.waitForSelector('#reviewList select');
   await form.goto(other);await has('#origin','click the Dastavez button there');await heading('No access:');await title('^No access');
-  await trigger();await p.click('#scan');await has('#origin','localhost');await heading('Filling: Form');
+  await trigger();await has('#origin','localhost');await heading('Filling: Form');
   console.log('Reload, lost access and regained access handled');
   // The timer locks an open full tab.
   await tab('Backup');for(const x of ['secret','repeat'])await p.fill('#'+x,'test-only phrase 482');await p.click('#protect');await has('#status','Encrypted');
@@ -91,8 +94,8 @@ const one=require('node:http').createServer(page),two=require('node:http').creat
   await p.click('#detailsForm .key');await has('#status','Saved');
   await first.waitForFunction(()=>answersFor(data,0).length===3);
   assert.deepEqual(Object.fromEntries(await first.evaluate(()=>data.shared)),{City:'Kurnool',Phone:'99999',Email:'a@example.org'});
-  await first.selectOption('#kind',{index:1});await first.waitForFunction(()=>data.active===1);
-  await p.waitForTimeout(400);assert.equal(await p.evaluate(()=>data.active),0);
+  await first.selectOption('#kind','1');await first.waitForFunction(()=>data.active===1);
+  await p.waitForTimeout(400);assert.equal(await p.evaluate(()=>data.active),4);
   await first.click('#lock');await p.waitForSelector('#unlock:not([hidden])');
   console.log('One view per form, merged saves, separate profiles, shared lock');
   assert.deepEqual(errors,[]);

@@ -15,15 +15,16 @@ fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
    await page.goto(require('url').pathToFileURL(path.resolve('dastavez/index.html')).href);
    const result=await worker.evaluate(async()=>{
      try{
-       await chrome.action.openPopup();
-       return (await chrome.runtime.getContexts({contextTypes:['POPUP']})).map(c=>c.documentUrl);
+       const [tab]=await chrome.tabs.query({active:true});
+       await Promise.all([openFor(tab),openFor(tab)]);await openFor(tab);
+       return (await chrome.windows.getAll({populate:true,windowTypes:['popup']})).map(w=>w.tabs[0].url||w.tabs[0].pendingUrl);
      }catch(e){return e.message}
    });
-   console.log('Native popup',result);
+   console.log('Movable window',result);
    const tab=await ctx.newPage();
    tab.on('pageerror',console.log);tab.on('console',m=>console.log(m.text()));tab.setDefaultTimeout(6500); await tab.goto(new URL('popup.html',worker.url()).href);
    console.log(tab.url(),await tab.innerText('body'));await tab.getByText('Details',{exact:true}).click();
-   await tab.getByLabel('Legal name',{exact:true}).fill('Riya Rao');
+   await tab.getByLabel('Full name',{exact:true}).fill('Riya Rao');
    await tab.getByLabel('First name',{exact:true}).fill('Riya');
    await tab.getByLabel('Last name',{exact:true}).fill('Rao');
    await tab.locator('#filled').click();
@@ -32,7 +33,7 @@ fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
    await page.goto(require('url').pathToFileURL(path.resolve('store/shot.html')).href);
    await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));});
    await page.screenshot({path:'store/details.png'});
-   assert.ok(Array.isArray(result)&&result.some(t=>t.endsWith('/popup.html')));
+   assert.ok(Array.isArray(result)&&result.length===1&&/\/popup\.html\?tab=\d+$/.test(result[0]));
  }finally{await ctx.close();}
 })();
 

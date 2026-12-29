@@ -6,12 +6,12 @@
 <script defer src="fields.js"></script><script defer src="vault.js"></script><script defer src="popup.js"></script>
 <script defer src="crop.js"></script><script defer src="catalog.js"></script><script defer src="portable.js"></script>
 </head><body>
-<header><strong><img src="mark.svg" width="27" height="27" alt="">Dastavez</strong><button id="detach" hidden>Open in tab</button><button id="lock" hidden>Lock</button></header>
+<header><strong><img src="mark.svg" width="27" height="27" alt="">Dastavez</strong><a id="home" href="index.html" hidden>← Back to home</a><button id="detach" hidden>Open in tab</button><button id="lock" hidden>Lock</button></header>
 <p id="source" hidden><b></b> <span></span></p>
 <form hidden id="unlock"><h2>Your files are locked.</h2><label>Vault passphrase<input type="password" id="phrase" required></label><button class="key">Unlock</button></form>
 <div id="desk" hidden>
 <nav><button>Fill</button><button>Details</button><button>Files</button><button>Backup</button></nav>
-<select id="kind" aria-label="Current profile"><option>Government / KYC</option><option>Job application</option><option>Academic</option><option>Custom</option></select>
+<div id="who"><select id="person" aria-label="Person"></select><select id="kind" aria-label="Fill from"><option value="4" data-note="All your saved details. Best for most forms.">Everything</option><option value="0" data-note="ID, passport and visa forms">Government / KYC</option><option value="1" data-note="Work history, links and salary">Job application</option><option value="2" data-note="Admissions and scholarships">Academic</option><option value="3" data-note="Only the fields you name yourself">Custom</option></select></div>
 <article id="fillPage">
 <h2>Check before filling.</h2><b id="origin"></b>
 <p>The site can read or upload selected data immediately. You submit the form yourself.</p>
@@ -55,6 +55,14 @@
 <p id="guardError" role="alert"></p>
 <button class="key">Encrypt and save</button>
 <div class="bar"><button type="button" id="guardSkip">Save without encryption</button><button type="button" id="guardCancel">Cancel</button></div>
+</form></dialog>
+<dialog id="personBox" aria-labelledby="personTitle"><form id="personForm">
+<h2 id="personTitle"></h2>
+<p>Use any name: family, a friend, a client. Each person keeps their own details, files and choices.</p>
+<label>Name<input id="personName" maxlength="40" autocomplete="off" placeholder="Any name you like"></label>
+<label id="personSame"><input type="checkbox" id="personCopy"> <span></span></label>
+<p id="personError" role="alert"></p>
+<div class="bar"><button type="button" id="personRemove">Remove</button><button type="button" id="personCancel">Cancel</button><button class="key" id="personSave"></button></div>
 </form></dialog>
 <dialog id="cropper" aria-labelledby="cropTitle"><form id="cropForm">
 <h2 id="cropTitle">Crop photo</h2>

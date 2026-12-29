@@ -10,7 +10,7 @@ for folder in ['vendor','fonts']:
     shared.extend(p.as_posix() for p in Path(folder).iterdir() if p.suffix in ['.txt','.js','.woff'])
 popup='popup.css popup.js crop.js catalog.js portable.js vault.js'.split()
 extension=shared+popup+['popup.html','background.js']+[p.as_posix() for p in Path('icons').glob('*.png')]
-site=shared+popup+' index.html site.css screen-fill.png screen-crop.png desk.js profile.js site.js privacy.html'.split()
+site=shared+popup+' index.html site.css screen-fill.png screen-crop.png desk.js profile.js play.js site.js privacy.html'.split()
 
 def content(name):
     path=Path(name)

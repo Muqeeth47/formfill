@@ -19,9 +19,16 @@ const catalog=[
     'Family':family,'Scholarship':['Scholarship name','Application number','Academic year','Annual tuition fees','Hostel fees','Existing scholarship','Research interests','Statement of purpose','Extracurricular activities','Awards','Advisor name','Advisor email']},
   {'Personal':['Full name',...identity],...common}
 ];
+// Everything: a combined view of all profiles. It stores nothing of its own.
+const MASTER=4;
+catalog.push(catalog.reduce((all,group)=>{
+  for(const [title,names] of Object.entries(group))all[title]=[...new Set([...all[title]||[],...names.filter(name=>name!=='Legal name')])];
+  return all;
+},{}));
 // One value for every profile. A profile can still keep its own under the same name.
 const sharedNames=new Set(['Full name',...identity,...contact,...address]);
-const profileNames=['Government','Job','Academic','Custom'];
+const addressNames=new Set(address);
+const profileNames=['Government','Job','Academic','Custom','Everything'];
 const canonical=name=>name==='Legal name'?'Full name':name;
 const shownName=(name,index)=>index===0&&name==='Full name'?'Legal name':name;
 const datePreset=name=>/date|available from|last working day/i.test(name)&&catalog.some(group=>Object.values(group).flat().includes(name));
@@ -37,14 +44,61 @@ function upgradeVault(vault){
   }
   return vault;
 }
+// Every saved answer by name, with the profiles that hold each different value.
+function savedValues(vault){
+  const all=new Map();
+  vault.profiles.forEach((rows,index)=>rows.forEach(([key,value])=>{
+    if(!value.trim())return;
+    const name=canonical(key),values=all.get(name)||new Map();
+    values.set(value.trim(),[...values.get(value.trim())||[],index]);all.set(name,values);
+  }));
+  return all;
+}
+const holders=list=>list.map(index=>profileNames[index]).join(' and ');
+function masterAnswers(vault){
+  const all=savedValues(vault),result=[];
+  for(const [name,value] of vault.shared){
+    if(!value.trim())continue;
+    const others=[...all.get(name)||[]].filter(([other])=>other!==value.trim());
+    all.delete(name);
+    // The answer for all profiles leads. A profile's exception stays available.
+    result.push({name,value,own:others.length>0});
+    for(const [other,list] of others)result.push({name,value:other,own:false,from:holders(list)});
+  }
+  for(const [name,values] of all)for(const [value,list] of values)
+    result.push({name,value,own:false,...(values.size>1?{from:holders(list)}:{})});
+  return result.map(answer=>answer.from?{...answer,id:'text:'+answer.name+'@'+answer.from}:answer);
+}
+// What the editor may change. Answers that differ between profiles are left out.
+function ownRows(vault,index){
+  if(index!==MASTER)return vault.profiles[index];
+  return [...savedValues(vault)].filter(([name,values])=>!sharedNames.has(name)&&values.size===1).map(([name,values])=>[name,[...values.keys()][0]]);
+}
+function setOwnRows(vault,index,rows,before){
+  if(index!==MASTER){vault.profiles[index]=mergeEdits(vault.profiles[index],rows,before);return;}
+  const base=new Map(before),mine=new Map(rows);
+  for(const name of new Set([...base.keys(),...mine.keys()])){
+    if(base.get(name)===mine.get(name))continue;
+    if(mine.has(name))setAnswer(vault,MASTER,name,mine.get(name));
+    else vault.profiles=vault.profiles.map(list=>list.filter(([key])=>canonical(key)!==name));
+  }
+}
 function answersFor(vault,index){
+  if(index===MASTER)return masterAnswers(vault);
   const own=vault.profiles[index].filter(([,value])=>value.trim());
   const taken=new Set(own.map(([name])=>canonical(name)));
   return [...vault.shared.filter(([name,value])=>value.trim()&&!taken.has(name)).map(([name,value])=>({name:shownName(name,index),value,own:false})),
     ...own.map(([name,value])=>({name,value,own:true}))];
 }
-const isShared=(vault,index,name)=>sharedNames.has(canonical(name))&&!vault.profiles[index].some(([key,value])=>canonical(key)===canonical(name)&&value.trim());
+const isShared=(vault,index,name)=>sharedNames.has(canonical(name))&&index===MASTER||sharedNames.has(canonical(name))&&!vault.profiles[index].some(([key,value])=>canonical(key)===canonical(name)&&value.trim());
 function setAnswer(vault,index,name,value){
+  if(index===MASTER&&!sharedNames.has(canonical(name))){
+    // Update it wherever it is used, or add it to each profile that has the field.
+    const used=[0,1,2,3].filter(i=>vault.profiles[i].some(([key,old])=>key===name&&old.trim()));
+    const listed=[0,1,2].filter(i=>Object.values(catalog[i]).flat().includes(name));
+    for(const i of used.length?used:listed.length?listed:[3])setAnswer(vault,i,name,value);
+    return;
+  }
   const shared=isShared(vault,index,name),rows=shared?vault.shared:vault.profiles[index],key=shared?canonical(name):name;
   const row=rows.find(([existing])=>existing===key);
   if(row)row[1]=value;else rows.push([key,value]);
@@ -63,6 +117,7 @@ function editorRows(draft=false){
   for(const row of $('rows').querySelectorAll('.entry')){
     const name=row.querySelector('.fieldName').value.trim(),value=row.querySelector('.answer').value.trim();
     const common=row.dataset.scope==='shared',mine=row.dataset.scope==='own';
+    if(row.dataset.scope==='fixed')continue;
     if(common){if(value)shared.push([canonical(name),value]);continue;}
     if(mine&&row.sharedValue)shared.push([canonical(name),row.sharedValue]);
     if(value||(draft&&(mine||(!row.dataset.scope&&row.closest('#extras')&&name))))own.push([name,value]);
@@ -71,7 +126,7 @@ function editorRows(draft=false){
 }
 function renderEditor(rows){
   const root=$('rows'),index=data.active;
-  const own=new Map(rows.own),shared=new Map(rows.shared);
+  const own=new Map(rows.own),shared=new Map(rows.shared),master=index===MASTER,saved=master?savedValues(data):new Map();
   $('search').value='';$('filled').checked=false;
   for(const [title,names] of Object.entries(catalog[index])){
     const section=node('details');
@@ -81,6 +136,11 @@ function renderEditor(rows){
       const key=canonical(name),common=sharedNames.has(key),mine=own.has(name);
       addRow(name,(mine?own.get(name):common?shared.get(key):'')||'',section,true,common?(mine?'own':'shared'):'',shared.get(key)||'');
       own.delete(name);
+      const row=section.lastElementChild,values=saved.get(key);
+      if(!values)continue;
+      const other=[...values].filter(([value])=>value!==(shared.get(key)||'').trim());
+      if(common&&other.length)row.append(node('small',other.map(([value,list])=>holders(list)+': '+value).join(' · ')));
+      if(!common&&values.size>1)fixRow(row,values);
     }
     root.append(section);
   }
@@ -89,8 +149,18 @@ function renderEditor(rows){
   section.append(node('summary','Your own fields'));
   root[index===3?'prepend':'append'](section);
   for(const [name,value] of own)addRow(name,value,section);
+  const known=new Set(Object.values(catalog[index]).flat());
+  for(const [name,values] of saved)if(values.size>1&&!known.has(name)&&!sharedNames.has(name)){addRow(name,'',section);fixRow(section.lastElementChild,values);}
   if(index===3&&!own.size)addRow('','',section);
   filterRows();
+}
+// Profiles disagree here, so changing it in one place could lose an answer.
+function fixRow(row,values){
+  row.dataset.scope='fixed';
+  const input=row.querySelector('.answer');
+  input.type='text';input.readOnly=true;input.value=[...values.keys()].join(' / ');
+  row.querySelector('.fieldName').readOnly=true;row.querySelector('button')?.remove();
+  row.append(node('small','Different in '+holders([...values.values()].flat())+'. Choose that profile to change it.'));
 }
 function filterRows(){
   const query=$('search').value.trim().toLowerCase();
@@ -145,6 +215,7 @@ function addScope(row,input,scope,sharedValue){
     paint();edited();
   });
   toggle.className='scope';
+  if(data.active===MASTER){row.dataset.scope='shared';return;}
   function paint(){
     const own=row.dataset.scope==='own';
     toggle.textContent=own?'Only in '+profileNames[data.active]:'All profiles';
@@ -166,7 +237,7 @@ $('detailsForm').onsubmit=safe(async()=>{
   const names=Array.from($('rows').querySelectorAll('.entry')).filter(row=>row.querySelector('.answer').value.trim()).map(row=>row.querySelector('.fieldName').value.trim());
   if(names.some(k=>!k)||new Set(names.map(k=>k.toLowerCase())).size!==names.length)throw Error('Give each saved answer a unique field name.');
   if(!await commitGuarded(v=>{
-    v.profiles[v.active]=mergeEdits(v.profiles[v.active],own,editorBase.own);
+    setOwnRows(v,v.active,own,editorBase.own);
     v.shared=mergeEdits(v.shared,shared,editorBase.shared);
   },own.some(([name])=>sensitiveName.test(name))))return;
   dropDraft();show(0);note('Saved '+names.length+' answers on this device.');

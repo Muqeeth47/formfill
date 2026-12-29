@@ -11,7 +11,7 @@ const server=require('node:http').createServer((req,res)=>{
  require('child_process').execFileSync('python',['-m','zipfile','-e','dastavez/Dastavez-Chrome.zip',dir]);
  const manifest=require(path.join(dir,'manifest.json'));
  assert.ok(!manifest.host_permissions);
- assert.equal(manifest.action.default_popup,'popup.html');
+ assert.equal(manifest.action.default_popup,undefined);
  // Loopback only. The test worker locates the generated ID after a restart.
  manifest.host_permissions=['http://127.0.0.1/*'];
  manifest.background={service_worker:'qa.js'};
@@ -41,7 +41,7 @@ const server=require('node:http').createServer((req,res)=>{
  try{
    await launch();
    await tab('Details');
-   await p.getByLabel('Legal name',{exact:true}).fill('Asha Rao');
+   await p.getByLabel('Full name',{exact:true}).fill('Asha Rao');
    await p.fill('#search','City');await p.getByLabel('City',{exact:true}).fill('Kurnool');
    await tab('Save details');
    await tab('Files');
@@ -62,7 +62,7 @@ const server=require('node:http').createServer((req,res)=>{
    await p.waitForSelector('#reviewList select');
    const menus=p.locator('#reviewList select');
    assert.equal(await menus.count(),3);
-   assert.equal(await menus.first().inputValue(),'text:Legal name');
+   assert.equal(await menus.first().inputValue(),'text:Full name');
    await menus.nth(1).selectOption('text:City');
    await tab('Prepare files');
    await p.waitForSelector('#copies img',{timeout:30000}); // Background tabs throttle image encoding.

@@ -15,7 +15,7 @@ A job application asks for your notice period. A scholarship form wants your rol
 - Crop, zoom and rotate a photo to the exact shape a form asks for. The original stays in your files.
 - Prepare a JPEG or a smaller PDF when the form gives a size limit. PDF flattening requires confirmation and can remove selectable text, links and signatures.
 - Fill dropdowns, radio choices, simple checkboxes and dates in the format the site asks for. Agreement boxes are always left to you.
-- Right-click a text box or press Alt+Shift+F to open Dastavez. Open it in a full tab to drop files in and fill the original page from there. Unsaved details are kept if the popup closes.
+- Right-click a text box or press Alt+Shift+F to open Dastavez in a window you can move, resize and close. Each form gets its own window. Drop files in, or switch to a full tab. Unsaved details are kept if the window closes.
 - Choose a passphrase to protect local storage and how long it stays unlocked. Export an encrypted backup before changing devices or uninstalling.
 
 Dastavez never submits your application. The receiving website can read files and answers immediately after you fill them. Forms embedded from another site and custom controls may require manual entry. No Dastavez account or analytics.

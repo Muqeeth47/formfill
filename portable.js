@@ -5,7 +5,8 @@ function portable(){
   const root=$('reviewList');root.replaceChildren();
   const answers=answersFor(data,data.active);
   if(!answers.length)root.append(node('p','Start in Details. Add only what you want to reuse.'));
-  for(const {name,value} of answers){
+  for(const {name:label,value,from} of answers){
+    const name=from?label+' ('+from+')':label;
     const row=node('div'),field=node('textarea');
     field.readOnly=true;field.value=value;field.rows=1;field.setAttribute('aria-label',name);
     row.append(node('b',name),field,button('Copy',async()=>{
@@ -63,14 +64,15 @@ function portable(){
   note('Use this browser on this device to return to your vault.');
 }
 if(webMode){
-  document.body.classList.add('portable');
+  document.body.classList.add('portable','web');
+  $('home').hidden=false;
   tabs[0].textContent='Use';
   $('fillPage').querySelector('h2').textContent='Your desk';
-  $('fillPage').querySelector('p').textContent='Stored in this browser only. Clearing site data can erase your files. Keep an encrypted backup.';
+  $('fillPage').querySelector('p').textContent='Saved in this browser, and still here after you refresh or close the page. Clearing browsing data can erase it, so keep a backup.';
   $('fillPage').querySelector('.bar').hidden=true;
   $('security').querySelector('p:nth-of-type(2)').textContent='Back up before clearing browser data. There is no passphrase recovery.';
   $('import').textContent='+ Add a file';
-  $('desk').before(node('small','Web vault · separate from the extension'));
+  const aside=node('small','Web vault · separate from the extension');aside.id='aside';$('desk').before(aside);
 }
 startDetached();
 safe(async()=>ready(await openVault()))();

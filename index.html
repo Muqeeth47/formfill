@@ -10,7 +10,7 @@
 <script defer src="files.js"></script>
 <script defer src="processing.js"></script>
 <script defer src="desk.js"></script>
-<script defer src="profile.js"></script>
+<script defer src="profile.js"></script><script defer src="play.js"></script>
 <script defer src="fields.js"></script><script defer src="site.js"></script><body>
 <a class="skip" href="#main">Skip to content</a>
 <header>
@@ -38,7 +38,7 @@
         <svg class="clip" viewBox="0 0 40 90" aria-hidden="true"><path d="M15 39V11C15 1 35 1 35 11V67C35 91 5 91 5 67V23C5 7 25 7 25 23V63C25 73 15 73 15 63V27"/></svg>
       </div>
       <div class="action">
-        <button class="key" id="open">My files</button><em>Try it here</em>
+        <button class="key" id="open">My files</button><em>Drag the photo across</em>
         <button id="fill" class="key">Fill form →</button>
         <svg viewBox="0 0 200 60" aria-hidden="true"><path stroke-dasharray="6 7" d="M5 6C32 53 110 61 113 30C115 9 78 24 103 40Q139 62 194 6"/><path d="M175 11L195 4L190 23"/></svg>
       </div>
@@ -69,17 +69,22 @@
     <div id="work" hidden aria-hidden="true"><div id="piece"></div><b id="measure"></b></div>
   </section>
   <div class="under"><button class="link" id="edit">Try my own details</button><p id="caption" aria-live="polite"></p><button class="link" id="reset">Clear desk</button></div>
+  <div id="race" role="group" aria-labelledby="raceTitle">
+    <div><h2 id="raceTitle">Can you beat it by hand?</h2><p id="raceText" role="status">Type the form above yourself. Then Dastavez does the same one, files included.</p></div>
+    <div class="lanes"><div data-who="you"><b>You</b><span><i></i></span><output>–</output></div><div data-who="bot"><b>Dastavez</b><span><i></i></span><output>–</output></div></div>
+    <button class="key" id="raceGo">Start the race</button>
+  </div>
   </div>
 
   <div class="band" id="steps">
     <h2>Fill the next form in three steps</h2>
     <div class="split">
       <ol>
-        <li><h3>Save it once</h3><p>Add your name, contact and address. Every profile shares them, so your job and college forms start with the same basics.</p></li>
-        <li><h3>Open any form</h3><p>Click Dastavez, or right-click a box. It reads the form’s labels and lines up your saved answers.</p></li>
+        <li><h3>Save it once</h3><p>Add your details in any order. The Everything profile fills from all of them, or pick Government, Job or Academic for one kind of form. Filling for someone else? Add as many people as you like, each with their own details and files.</p></li>
+        <li><h3>Open any form</h3><p>Click Dastavez, or right-click a box. It opens in a small window you can move, reads the form’s labels and lines up your saved answers.</p></li>
         <li><h3>Check, then fill</h3><p>See each answer before it goes in. Missing one? Type it there and choose whether to remember it. You press Submit yourself.</p></li>
       </ol>
-      <img class="shot" src="screen-fill.png" width="390" height="560" loading="lazy" alt="The Dastavez Fill screen on a sample scholarship form. Four answers are ready to check.">
+      <img class="shot" src="screen-fill.png" width="390" height="640" loading="lazy" alt="The Dastavez Fill screen on a sample scholarship form. Four answers are ready to check.">
     </div>
   </div>
 
@@ -97,7 +102,7 @@
           <div><dt>DOB</dt><dd>Date of birth</dd></div>
         </dl>
         <h3>Several forms open?</h3>
-        <p>Open Dastavez in its own tab for each one. The tab shows which form it is filling.</p>
+        <p>Each one gets its own Dastavez window. Its title shows which form it is filling.</p>
       </div>
     </div>
   </div>

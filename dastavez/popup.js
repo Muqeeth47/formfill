@@ -6,7 +6,7 @@ let data,panel=0,replaceId,scanVersion=0,dirty=false,locked=false,pick=null;
 // A detached page keeps working on the tab it was opened from.
 const query=new URLSearchParams(location.search);
 const sourceId=/^\d+$/.test(query.get('tab')||'')?Number(query.get('tab')):null;
-let filling=false;
+let filling=false,inWindow=false;
 const urls=[];
 function node(tag,text){
   const item=document.createElement(tag);
@@ -52,6 +52,8 @@ async function commit(change){
     catch(err){if(!err.stale||attempt||!await refresh())throw err;}
   }
   announce('saved');
+  // Asks the browser not to clear the web vault when space runs low.
+  if(webMode)navigator.storage?.persist?.().catch(()=>{});
 }
 // Several forms can be open at once, each with its own view of the same vault.
 const views=new BroadcastChannel('dastavez');
@@ -63,14 +65,18 @@ async function refresh(){
     if(unlocked?.until>Date.now())fresh=await Vault.resume(unlocked.key).catch(()=>null);
   }
   if(!fresh)return false;
-  data={...fresh,active:data.active}; // Each view keeps its own profile.
+  // Each view keeps its own person and profile.
+  const {who,active}=data;
+  // Removed in another window: start again, so their edits never land on someone else.
+  if(who!=='me'&&![fresh.who,...(fresh.people||[]).map(p=>p.id)].includes(who)){dropDraft();locked=true;location.reload();return false;}
+  data=Vault.focus(fresh,who);data.active=active;
   return true;
 }
 views.onmessage=safe(async({data:type})=>{
   if(!data||locked)return;
   if(type==='lock'){if(Vault.encrypted())await lockView();return;}
   if(!await refresh()){locked=true;location.reload();return;}
-  if(dirty||filling||$('guard').open||$('cropper').open||panel===3)return;
+  if(dirty||filling||$('guard').open||$('cropper').open||$('personBox').open||panel===3)return;
   if(panel===0&&touched()){note('Your vault changed in another tab. Scan again to use the latest.');return;}
   show(panel);
 });
@@ -100,7 +106,7 @@ const draftSlot=sourceId===null?'draft':'draft:'+sourceId;
 function edited(){
   dirty=true;
   if(!memory())return;
-  const draft={active:data.active,base:editorBase,...editorRows(true)};
+  const draft={who:data.who,active:data.active,base:editorBase,...editorRows(true)};
   draftJob=draftJob.then(async()=>{if(dirty)await memory().set({[draftSlot]:await Vault.sealDraft(draft)});}).catch(()=>{});
 }
 // Applies only what was edited here, so another view's new answers survive.
@@ -162,12 +168,12 @@ function show(index,draft){
     $(sections[i]).scrollTop=0;
   });
   $('kind').hidden=index>=2;
+  showPeople();
   $('kind').value=String(data.active);
-  $('kind').selectedIndex=data.active;
   $('lock').hidden=!Vault.encrypted();
   note(Vault.encrypted()?(memory()&&keepMinutes()?'Encrypted. Stays unlocked for '+keepMinutes()+' minutes.':'Locked when you close this view.'):'Saved only in this browser. Encryption is off.');
   if(index===0) safe(scan)();
-  if(index===1){editorBase=draft?.base||structuredClone({own:data.profiles[data.active],shared:data.shared});renderEditor(draft||editorBase);}
+  if(index===1){editorBase=draft?.base||structuredClone({own:ownRows(data,data.active),shared:data.shared});renderEditor(draft||editorBase);}
   if(index===2) listFiles();
   if(index===3){
     $('state').textContent=Vault.encrypted()?'Your vault is encrypted.':'Your vault is stored locally without encryption.';
@@ -178,7 +184,7 @@ function show(index,draft){
 }
 async function ready(value){
   data=value;
-  $('unlock').hidden=!!value;$('desk').hidden=!value;$('detach').hidden=webMode||sourceId!==null;
+  $('unlock').hidden=!!value;$('desk').hidden=!value;$('detach').hidden=webMode||(sourceId!==null&&!inWindow);
   if(!value){note('Enter your passphrase to continue.');$('phrase').focus();return;}
   let draft;
   if(memory()){
@@ -187,19 +193,79 @@ async function ready(value){
     await memory().remove('pick');
     api.action.setBadgeText({text:''});
     if(saved.pick&&Date.now()-saved.pick.at<120000)pick=saved.pick;
+
     if(saved[draftSlot])try{draft=await Vault.openDraft(saved[draftSlot]);}catch{ /* From an older vault. */ }
   }
-  if(draft?.active!==data.active||pick){show(sourceId!==null&&sections[query.get('panel')]?Number(query.get('panel')):0);return;}
+  if(draft?.active!==data.active||(draft.who||'me')!==data.who||pick){show(sourceId!==null&&sections[query.get('panel')]?Number(query.get('panel')):0);return;}
   show(1,draft);
   dirty=true;note('Your unsaved changes are back. Save them when ready.');
 }
 tabs.forEach((t,i)=>t.onclick=()=>show(i));
 $('kind').onchange=safe(async()=>{
-  const index=$('kind').selectedIndex;
-  $('kind').selectedIndex=data.active;
+  const index=Number($('kind').value);
+  $('kind').value=String(data.active);
   if(dirty&&!confirm('Discard unsaved details?'))return;
   if(dirty)dropDraft();
   await commit(v=>v.active=index);show(panel);
+});
+// People: separate answers and files for each member of the family.
+const personName=(v,id=v.who)=>id==='me'?v.myName||'Me':v.people.find(p=>p.id===id).name;
+function showPeople(){
+  const menu=$('person');
+  menu.replaceChildren(...['me',...(data.people||[]).map(p=>p.id)].map(id=>new Option(personName(data,id),id)));
+  const add=new Option('+ Add a person','+'),change=new Option((data.who==='me'?'Rename ':'Rename or remove ')+personName(data),'~');
+  add.className='tool';change.className='tool';
+  menu.append(add,change);menu.value=data.who;
+}
+function leaveEdits(){
+  if(dirty&&!confirm('Discard unsaved details?'))return false;
+  if(dirty)dropDraft();
+  return true;
+}
+$('person').onchange=safe(async()=>{
+  const id=$('person').value;
+  $('person').value=data.who;
+  if(id==='+'||id==='~'){askPerson(id==='~');return;}
+  if(!leaveEdits())return;
+  await commit(v=>Vault.focus(v,id));show(panel);
+});
+function askPerson(edit){
+  $('personTitle').textContent=edit?'Change '+personName(data):'Who is this for?';
+  $('personName').value=edit?personName(data):'';
+  $('personError').textContent='';
+  const address=answersFor(data,data.active).some(a=>addressNames.has(a.name));
+  $('personSame').hidden=edit||!address;$('personCopy').checked=false;
+  $('personSame').lastElementChild.textContent='Same address as '+personName(data);
+  $('personRemove').hidden=!edit||data.who==='me';
+  $('personSave').textContent=edit?'Save name':'Add person';
+  $('personBox').dataset.edit=edit?'yes':'';
+  $('personBox').showModal();$('personName').focus();
+}
+$('personForm').onsubmit=safe(async()=>{
+  const name=$('personName').value.replace(/\s+/g,' ').trim(),edit=!!$('personBox').dataset.edit;
+  const taken=['me',...(data.people||[]).map(p=>p.id)].some(id=>(!edit||id!==data.who)&&personName(data,id).toLowerCase()===name.toLowerCase());
+  $('personError').textContent=!name?'Type a name first.':taken?'You already have '+name+'.':'';
+  if($('personError').textContent)return;
+  if(edit){
+    await commit(v=>{if(v.who==='me')v.myName=name;else v.people.find(p=>p.id===v.who).name=name;});
+    $('personBox').close();showPeople();note('Name saved.');return;
+  }
+  if(!leaveEdits())return;
+  const id=crypto.randomUUID(),copy=$('personCopy').checked;
+  await commit(v=>{
+    const shared=copy?structuredClone(v.shared.filter(([key])=>addressNames.has(key))):[];
+    v.people=[...v.people||[],{id,name,profiles:[[],[],[],[]],shared,docs:[],matches:{},active:4}];
+    Vault.focus(v,id);
+  });
+  $('personBox').close();show(1);note('Added '+name+'. Fill in their details, then save.');
+});
+$('personCancel').onclick=()=>$('personBox').close();
+$('personRemove').onclick=safe(async()=>{
+  const id=data.who,name=personName(data),answers=answersFor(data,4).length,files=data.docs.length;
+  if(!confirm('Remove '+name+' with '+answers+' saved answer'+(answers===1?'':'s')+' and '+files+' file'+(files===1?'':'s')+'? This cannot be undone.'))return;
+  if(dirty)dropDraft();
+  await commit(v=>{Vault.focus(v,'me');v.people=v.people.filter(p=>p.id!==id);});
+  $('personBox').close();show(panel);note('Removed '+name+'.');
 });
 function chooseFile(id){
   replaceId=id;$('file').click();
@@ -354,7 +420,8 @@ async function scan(){
     // Embedded forms count only when they belong to the site shown to the user.
     frames=[main,...results.filter(r=>r!==main&&r.result?.origin===main.result.origin)];
   }catch{
-    if(active())$('origin').textContent=sourceId===null?'Open Dastavez on a website to fill it. You can still manage your files here.':
+    if(active())$('origin').textContent=sourceId!==null&&!sourceName?'Dastavez cannot read this page yet. Go to the form and click the Dastavez button again. You can still manage your files here.':
+      sourceId===null?'Open Dastavez on a website to fill it. You can still manage your files here.':
       'The form tab moved to a page Dastavez cannot read. Go to the form, click the Dastavez button there, then scan again here.';
     return;
   }
@@ -362,7 +429,7 @@ async function scan(){
   const origin=new URL(frames[0].result.url).origin;
   const found=frames.flatMap(frame=>frame.result.fields.map(field=>({frame,field})));
   $('origin').textContent=origin;
-  const inputs=answersFor(data,data.active).map(a=>({...a,id:'text:'+a.name}));
+  const inputs=answersFor(data,data.active).map(a=>({id:'text:'+a.name,...a}));
   const docs=data.docs;
   if(!found.length){root.append(node('p','No empty supported fields here. If the form is embedded from another site, open it in its own tab.'));return;}
   const target=pick?.tabId===tab.id?frames.find(f=>(f.frameId||0)===pick.frameId):null;
@@ -381,11 +448,12 @@ async function scan(){
     const label=node('label');label.append(node('span',field.label));
     menu.add(new Option('Skip',''));
     const key=JSON.stringify([origin,data.active,field.key,field.label,field.type]);
-    const learned=data.matches[key];
+    // Choices made before unlinked labels were read are filed under the page's internal name.
+    const learned=data.matches[key]??data.matches[JSON.stringify([origin,data.active,field.key,field.key,field.type])];
     const matches=[[],[],[]];
     for(const item of options){
       const name=files?item.kind:item.name;
-      menu.add(new Option(files?name+' · '+item.name:name+' · '+item.value,item.id));
+      menu.add(new Option(files?name+' · '+item.name:name+(item.from?' ('+item.from+')':'')+' · '+item.value,item.id));
       matches[matchField(name,field)].push(item);
     }
     if(!files)menu.add(new Option('Type an answer…','type'));
@@ -547,7 +615,7 @@ function showSource(tab,closed=false){
   const lost=closed||!host;
   if(!lost)sourceName=clean(tab.title)||host;
   const name=sourceName||'Form tab';
-  const place=tab?'Tab '+(tab.index+1)+(tab.windowId===ownWindow?'':' in another window'):'';
+  const place=tab?'Tab '+(tab.index+1)+(inWindow||tab.windowId===ownWindow?'':' in another window'):'';
   $('source').hidden=false;$('source').classList.toggle('lost',lost);
   $('source').firstElementChild.textContent=(closed?'Closed: ':lost?'No access: ':'Filling: ')+name;
   $('source').firstElementChild.title=name;
@@ -557,7 +625,10 @@ function showSource(tab,closed=false){
 let ownWindow=null;
 async function refreshSource(){
   const tab=await api.tabs.get(sourceId).catch(()=>null);
-  ownWindow=(await api.tabs.getCurrent())?.windowId;
+  const own=await api.windows?.getCurrent().catch(()=>null);
+  ownWindow=own?.id;inWindow=own?.type==='popup';
+  $('detach').hidden=!inWindow;
+  document.body.classList.toggle('windowed',inWindow);
   if(tab)showSource(tab);else sourceClosed();
 }
 function sourceClosed(){
@@ -568,9 +639,12 @@ function sourceClosed(){
   $('apply').disabled=true;$('goto').hidden=true;
 }
 $('detach').onclick=safe(async()=>{
-  const [tab]=await api.tabs.query({active:true,currentWindow:true});
+  const [tab]=sourceId===null?await api.tabs.query({active:true,currentWindow:true}):[await api.tabs.get(sourceId).catch(()=>null)];
+  if(!tab)throw Error('The form tab was closed.');
+  const self=await api.tabs.getCurrent();
   // One full tab per form. Opening it twice returns to the first.
   const open=(await api.tabs.query({})).find(t=>{
+    if(t.id===self?.id&&inWindow)return false;
     try{const url=new URL(t.url);return url.origin+url.pathname===api.runtime.getURL('popup.html')&&url.searchParams.get('tab')===String(tab.id);}catch{return false;}
   });
   if(open){
@@ -578,13 +652,14 @@ $('detach').onclick=safe(async()=>{
     await api.windows.update(open.windowId,{focused:true});
   }else{
     await draftJob; // Unsaved details move across with the view.
-    if(dirty){
+    if(dirty&&sourceId===null){
       const {draft}=await memory().get('draft');
       await memory().set({['draft:'+tab.id]:draft});
       dropDraft();await draftJob;
     }
     const params=new URLSearchParams({tab:tab.id,panel});
-    await api.tabs.create({url:api.runtime.getURL('popup.html?'+params),index:tab.index+1,openerTabId:tab.id});
+    await api.tabs.create({url:api.runtime.getURL('popup.html?'+params),windowId:tab.windowId,index:tab.index+1,openerTabId:tab.id});
+    if(inWindow)await api.windows.update(tab.windowId,{focused:true});
   }
   window.close();
 });
@@ -609,6 +684,17 @@ function startDetached(){
     // Never throw away choices the person already made.
     if(touched())note('The form page changed. Scan again before filling.');
     else safe(scan)();
+  });
+  // The toolbar button or right-click entry was used again for this form.
+  api.runtime.onMessage.addListener(message=>{
+    if(message?.open!==sourceId||!data)return;
+    safe(async()=>{
+      const saved=await memory().get('pick');
+      await memory().remove('pick');
+      if(saved.pick?.tabId===sourceId)pick=saved.pick;
+      await refreshSource();
+      if(pick||(panel===0&&!touched()&&!filling))show(0);
+    })();
   });
   // Unlike the popup this page stays open, so activity extends the lock timer.
   let last=Date.now();

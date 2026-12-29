@@ -19,6 +19,10 @@ for (const tab of await p.locator('nav button').all()){
  assert.ok(await p.inputValue('#field-2'));await p.click('#fill');
  assert.equal(await p.inputValue('#field-2'),'');
 }
+await p.click('#edit');
+assert.deepEqual(await p.locator('#profile').evaluate(d=>{const r=d.getBoundingClientRect();return [r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,d.scrollWidth<=d.clientWidth,[...d.querySelectorAll('input,button')].every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right&&b.height>=(e.tagName==='INPUT'?44:0);})];}),[true,true,true]);
+assert.ok(await p.locator('#profile .key').evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight));
+await p.click('#closeProfile');
 const links=await p.locator('a[href]').evaluateAll(list=>list.map(a=>a.getAttribute('href')));
 for(const link of links)if(link.startsWith('#'))assert.equal(await p.locator(link).count(),1,link);
 assert.equal(await p.locator('footer .made a').getAttribute('href'),'https://www.wedevit.in/');

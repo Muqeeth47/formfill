@@ -27,12 +27,11 @@ fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
    await tab.getByLabel('First name',{exact:true}).fill('Riya');
    await tab.getByLabel('Last name',{exact:true}).fill('Rao');
    await tab.locator('#filled').click();
-   await tab.evaluate(()=>document.fonts.ready);
-   const image=await tab.locator('body').screenshot();
-   fs.mkdirSync('store',{recursive:true});
-   const sharp=require(process.env.SHARP||'sharp');
-   const background=await page.screenshot();
-   await sharp(background).composite([{input:image,top:45,left:855}]).png().toFile('store/details.png');
+   // Store image: the captured Fill screen in store/shot.html, at the size the Chrome Web Store asks for.
+   await page.setViewportSize({width:1280,height:800});
+   await page.goto(require('url').pathToFileURL(path.resolve('store/shot.html')).href);
+   await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));});
+   await page.screenshot({path:'store/details.png'});
    assert.ok(Array.isArray(result)&&result.some(t=>t.endsWith('/popup.html')));
  }finally{await ctx.close();}
 })();

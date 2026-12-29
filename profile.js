@@ -40,6 +40,7 @@ $('edit').onclick=()=>{
     const value=document.createElement('input');
     value.autocomplete='off';
     value.maxLength=180;
+    value.placeholder='Your answer';
     value.value=personal.has(current)?profiles[current][2][i]:'';
     if(current===3){
       const name=document.createElement('input');

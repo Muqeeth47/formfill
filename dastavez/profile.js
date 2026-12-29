@@ -69,4 +69,3 @@ $('details').onsubmit=e=>{
 };
 choose(0);
 
-$('how').onclick=()=>$('install').showModal();

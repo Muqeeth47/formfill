@@ -61,7 +61,7 @@ if(location.protocol==='chrome-extension:'&&Number.isSafeInteger(tabId)&&tabId>0
             changes.push({field:fields.find(f=>f.i===Number(menu.value)),value:source.value||null,file:source.file?await encodeFile(source.file):null});
           }
           if(!$('review').open||run!==token) return;
-          const [response]=await chrome.scripting.executeScript({target:{tabId,documentIds:[scan.documentId]},func:siteFields,args:[changes,url]});
+          const [response]=await chrome.scripting.executeScript({target:{tabId,documentIds:[scan.documentId]},func:siteFields,args:[changes,url,scan.result.marker]});
           if(!response.result?.filled) throw Error();
           const n=response.result.filled.length;
           caption(n+' of '+changes.length+' filled. '+(n===changes.length?'Review on the site.':'Check skipped fields or download files.'));

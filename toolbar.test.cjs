@@ -1,0 +1,40 @@
+const {chromium}=require(process.env.PW||'playwright');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const tmp=fs.mkdtempSync(path.join(require('os').tmpdir(),'desk-toolbar-'));
+const dir=path.join(tmp,'ext');
+require('child_process').execFileSync('python',['-m','zipfile','-e','dastavez/Dastavez-Chrome.zip',dir]);
+const manifest=require(path.join(dir,'manifest.json'));
+manifest.background={service_worker:'test-worker.js'};
+fs.writeFileSync(path.join(dir,'test-worker.js'),"importScripts('background.js');");
+fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
+(async()=>{
+ const ctx=await chromium.launchPersistentContext(path.join(tmp,'profile'),{headless:true,executablePath:process.env.FULL_CHROME,args:['--disable-extensions-except='+dir,'--load-extension='+dir],viewport:{width:1280,height:800}});
+ try{
+   const worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:12000});
+   const page=await ctx.newPage();
+   await page.goto(require('url').pathToFileURL(path.resolve('dastavez/index.html')).href);
+   const result=await worker.evaluate(async()=>{
+     try{
+       await chrome.action.openPopup();
+       return (await chrome.runtime.getContexts({contextTypes:['POPUP']})).map(c=>c.documentUrl);
+     }catch(e){return e.message}
+   });
+   console.log('Native popup',result);
+   const tab=await ctx.newPage();
+   tab.on('pageerror',console.log);tab.on('console',m=>console.log(m.text()));tab.setDefaultTimeout(6500); await tab.goto(new URL('popup.html',worker.url()).href);
+   console.log(tab.url(),await tab.innerText('body'));await tab.getByText('Details',{exact:true}).click();
+   await tab.getByLabel('Legal name',{exact:true}).fill('Riya Rao');
+   await tab.getByLabel('First name',{exact:true}).fill('Riya');
+   await tab.getByLabel('Last name',{exact:true}).fill('Rao');
+   await tab.locator('#filled').click();
+   await tab.evaluate(()=>document.fonts.ready);
+   const image=await tab.locator('body').screenshot();
+   fs.mkdirSync('store',{recursive:true});
+   const sharp=require(process.env.SHARP||'sharp');
+   const background=await page.screenshot();
+   await sharp(background).composite([{input:image,top:45,left:855}]).png().toFile('store/details.png');
+   assert.ok(Array.isArray(result)&&result.some(t=>t.endsWith('/popup.html')));
+ }finally{await ctx.close();}
+})();
+
+

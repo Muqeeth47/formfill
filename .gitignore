@@ -13,3 +13,4 @@ __pycache__/
 *.dastavez
 *.zip
 !/dastavez/Dastavez-Chrome.zip
+!/dastavez/Dastavez-Firefox.zip

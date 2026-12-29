@@ -275,6 +275,5 @@ $('reset').onclick=()=>{
   profiles[3][4]=['Certificate'];
   choose(current);
 };
-$('privacy').onclick=()=>$('info').showModal();
 
 

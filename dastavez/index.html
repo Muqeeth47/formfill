@@ -4,18 +4,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dastavez — You've typed this before.</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="desk.css">
+<meta name="description" content="Save your details and documents once in your own browser. Dastavez fills application forms, fixes photo sizes and lets you check everything first.">
+<meta name="theme-color" content="#f2f3f5">
+<link rel="stylesheet" href="desk.css"><link rel="stylesheet" href="site.css">
 <script defer src="files.js"></script>
 <script defer src="processing.js"></script>
 <script defer src="desk.js"></script>
 <script defer src="profile.js"></script>
 <script defer src="fields.js"></script><script defer src="site.js"></script><body>
+<a class="skip" href="#main">Skip to content</a>
 <header>
-  <strong><img width="30" height="30" src="mark.svg" alt="">Dastavez</strong>
-  <button class="link" id="edit">My details</button><button class="link" id="privacy">Privacy</button>
-  <a href="https://github.com/Muqeeth47/formfill">GitHub ↗</a>
+  <a class="brand" href="./"><img width="30" height="30" src="mark.svg" alt="">Dastavez</a>
+  <a href="#steps">How it works</a><a class="wide" href="#private">Privacy</a>
+  <a class="get" href="#install">Get the extension</a>
 </header>
-<main>
+<main id="main">
+  <div class="hero">
+  <h1>You’ve typed this before.</h1>
+  <div class="intro">
+    <p>Save your details and documents once, in your own browser. Dastavez fills the next form, fixes the photo size and lets you check it all first.</p>
+    <div class="choices"><a class="key primary" href="#install">Get the extension</a><a class="key source" href="vault.html">Open web vault</a></div>
+  </div>
   <section aria-label="Interactive sample application">
     <nav aria-label="Sample profiles">
       <button>Government</button><button>Job</button><button>Academic</button><button>Custom</button>
@@ -59,15 +68,69 @@
     </dialog>
     <div id="work" hidden aria-hidden="true"><div id="piece"></div><b id="measure"></b></div>
   </section>
-  <p id="caption" aria-live="polite"></p>
-  <h1>You’ve typed this before.</h1>
-  <div class="intro">
-    <div><p>Save your details and files in Chrome. Dastavez resizes the photo,<br> fills the blanks and lets you review every attachment.</p>
-    <small>save your details → open a form → <kbd>Dastavez</kbd> → review</small></div>
-    <a class="key source" download href="Dastavez-Chrome.zip"><img src="mark.svg" width="30" height="30" alt=""><span>Get Dastavez &darr;<small>Chrome ZIP &middot; Setup guide inside</small></span></a>
+  <div class="under"><button class="link" id="edit">Try my own details</button><p id="caption" aria-live="polite"></p><button class="link" id="reset">Clear desk</button></div>
+  </div>
+
+  <div class="band" id="steps">
+    <h2>Fill the next form in three steps</h2>
+    <div class="split">
+      <ol>
+        <li><h3>Save it once</h3><p>Add your name, contact and address. Every profile shares them, so your job and college forms start with the same basics.</p></li>
+        <li><h3>Open any form</h3><p>Click Dastavez, or right-click a box. It reads the form’s labels and lines up your saved answers.</p></li>
+        <li><h3>Check, then fill</h3><p>See each answer before it goes in. Missing one? Type it there and choose whether to remember it. You press Submit yourself.</p></li>
+      </ol>
+      <img class="shot" src="screen-fill.png" width="390" height="560" loading="lazy" alt="The Dastavez Fill screen on a sample scholarship form. Four answers are ready to check.">
+    </div>
+  </div>
+
+  <div class="band paper">
+    <h2>“Photo must be 350&nbsp;×&nbsp;450, under 50&nbsp;KB.”</h2>
+    <div class="split flip">
+      <img class="shot" src="screen-crop.png" width="344" height="516" loading="lazy" alt="The crop window with a sample portrait set to passport shape.">
+      <div>
+        <p class="lead">Crop, turn and shrink photos to the size a portal asks for. Your original stays as it was.</p>
+        <h3>It knows forms ask differently</h3>
+        <dl class="labels">
+          <div><dt>Mobile No.</dt><dd>Phone</dd></div>
+          <div><dt>Name as per Aadhaar</dt><dd>Legal name</dd></div>
+          <div><dt>Name of the college</dt><dd>Institution</dd></div>
+          <div><dt>DOB</dt><dd>Date of birth</dd></div>
+        </dl>
+        <h3>Several forms open?</h3>
+        <p>Open Dastavez in its own tab for each one. The tab shows which form it is filling.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="band ink" id="private">
+    <h2>Your files stay with you</h2>
+    <ul class="facts">
+      <li><h3>No account</h3><p>Details and documents are saved in this browser. There is no Dastavez server holding them.</p></li>
+      <li><h3>Lock it</h3><p>Add a passphrase to encrypt your vault. Nobody can reset it for you, so keep it safe.</p></li>
+      <li><h3>You decide</h3><p>A site can read what you fill straight away. Dastavez never presses Submit or ticks “I agree”.</p></li>
+    </ul>
+    <a class="more" href="privacy.html">Read the privacy policy</a>
+  </div>
+
+  <div class="band" id="install">
+    <h2>Take Dastavez to a form</h2>
+    <div class="ways">
+      <div class="way main"><h3>Chrome or Edge on a computer</h3>
+        <ol><li>Download the ZIP and extract it to a folder you’ll keep.</li><li>Open <code>chrome://extensions</code> or <code>edge://extensions</code> and turn on Developer mode.</li><li>Choose <b>Load unpacked</b> and select that folder.</li></ol>
+        <a class="key primary" download href="Dastavez-Chrome.zip">Download for Chrome and Edge</a></div>
+      <div class="way"><h3>Phone, tablet or Safari</h3><p>Use the web vault to copy answers, crop photos and download files.</p><a class="key" href="vault.html">Open web vault</a></div>
+      <div class="way"><h3>Firefox, test version</h3><p>Extract the ZIP. In <code>about:debugging</code>, choose This Firefox, then Load Temporary Add-on and pick manifest.json. Firefox removes it when it restarts, so back up first.</p><a class="key" download href="Dastavez-Firefox.zip">Download for Firefox</a></div>
+    </div>
+    <div class="faq">
+      <h2>Before you start</h2>
+      <details><summary>Will it work on every form?</summary><p>No. It handles text boxes, dropdowns, choices, dates and most upload buttons. Forms embedded from another site need to be opened in their own tab, and some custom controls need filling by hand.</p></details>
+      <details><summary>What if I remove the extension?</summary><p>Your vault can be erased with it. Download an encrypted backup first, then restore it wherever you install Dastavez next.</p></details>
+      <details><summary>Do the web vault and extension share files?</summary><p>No, each keeps its own copy. Use Backup in one and Restore in the other to move everything across.</p></details>
+      <details><summary>What if I forget my passphrase?</summary><p>It can’t be reset. Without the passphrase, an encrypted vault or backup can’t be opened.</p></details>
+    </div>
   </div>
 </main>
-<footer><span>© Dastavez</span><button class="link" id="reset">Clear desk</button><button class="link" id="how">Install guide</button><span>WEDEVIT</span></footer>
+<footer><span>© 2026 Dastavez</span><a href="privacy.html">Privacy</a><a href="https://github.com/Muqeeth47/formfill">GitHub</a><span class="made">Made by <a href="https://www.wedevit.in/" target="_blank" rel="noopener">DEVIT.</a></span></footer>
 <dialog id="sizes">
   <form id="sizeForm">
     <h2>What does the portal allow?</h2>
@@ -99,15 +162,4 @@
   </form>
 </dialog>
 <button id="target" class="key" hidden>Review site fields</button>
-
-<dialog id="info"><h2>Your files stay here.</h2><p>This demo clears on reload. The Chrome extension saves your vault on this device. You can protect it with a passphrase. Downloads are separate. In the extension, a site can read or upload what you choose to fill immediately. Dastavez never submits the form.</p><form method="dialog"><button class="key">Back to the desk</button></form></dialog>
-<dialog id="install"><h2>Put Dastavez in Chrome</h2>
-<ol><li>Download the Chrome ZIP. Extract it into a folder you’ll keep.</li>
-<li>Open <b>chrome://extensions</b> in desktop Chrome. Enable Developer mode and choose <b>Load unpacked</b>.</li>
-<li>Select the folder containing manifest.json. Pin Dastavez from the extensions menu.</li>
-<li>Open a form, click Dastavez and add your details and files. Review the destination before filling.</li></ol>
-<p>Updating? Back up first. Replace files in the same folder and click Reload.</p>
-<form method="dialog"><button class="key">Got it</button></form></dialog>
-</body>
-</html>
-
+</body></html>

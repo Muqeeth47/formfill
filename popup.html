@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><title>Dastavez</title>
+<meta charset="utf-8"><link rel="icon" href="mark.svg"><title>Dastavez</title>
 <link rel="stylesheet" href="desk.css"><link rel="stylesheet" href="popup.css">
 <script defer src="files.js"></script><script defer src="processing.js"></script>
 <script defer src="fields.js"></script><script defer src="vault.js"></script><script defer src="popup.js"></script>
+<script defer src="crop.js"></script><script defer src="catalog.js"></script><script defer src="portable.js"></script>
 </head><body>
-<header><strong><img src="mark.svg" width="27" height="27" alt="">Dastavez</strong><button id="lock" hidden>Lock</button></header>
+<header><strong><img src="mark.svg" width="27" height="27" alt="">Dastavez</strong><button id="detach" hidden>Open in tab</button><button id="lock" hidden>Lock</button></header>
+<p id="source" hidden><b></b> <span></span></p>
 <form hidden id="unlock"><h2>Your files are locked.</h2><label>Vault passphrase<input type="password" id="phrase" required></label><button class="key">Unlock</button></form>
 <div id="desk" hidden>
 <nav><button>Fill</button><button>Details</button><button>Files</button><button>Backup</button></nav>
@@ -13,24 +15,29 @@
 <article id="fillPage">
 <h2>Check before filling.</h2><b id="origin"></b>
 <p>The site can read or upload selected data immediately. You submit the form yourself.</p>
-<div id="reviewList"></div><div id="copies"></div>
-<div class="bar"><button id="scan">Scan again</button><button class="key" id="apply" disabled>Fill selected</button></div>
+<p id="fillSummary" hidden></p><div id="reviewList"></div><div id="copies"></div>
+<div class="bar"><button id="scan">Scan again</button><button id="goto" hidden>Go to form</button><button class="key" id="apply" disabled>Fill selected</button></div>
 </article>
 <article id="editor" hidden>
-<form id="detailsForm"><div id="rows"></div>
+<form id="detailsForm">
+<p>Every field is optional. Name, contact and address are shared by all profiles.</p>
+<div class="filters"><input id="search" type="search" aria-label="Find fields" placeholder="Find a field" autocomplete="off"><label><input type="checkbox" id="filled"> Filled only</label></div>
+<div id="rows"></div><p id="empty" hidden>No fields here yet. Add your own or change the filter.</p>
 <div class="bar"><button type="button" id="add">+ Another field</button><button class="key">Save details</button></div></form>
 </article>
 <article id="cabinet" hidden>
 <h2>My files</h2>
-<label>Document type<select id="category"><option>Photo</option><option>Signature</option><option>Resume</option><option>ID</option><option>Transcript</option><option>Certificate</option></select></label>
+<label>Document type<select id="category"><option>Photo</option><option>Signature</option><option>Resume</option><option>ID</option><option>Transcript</option><option>Certificate</option><option>Cover letter</option><option>Address proof</option><option>Other</option></select></label>
 <input id="file" type="file" hidden accept=".png,.jpg,.jpeg,.webp,.pdf">
 <button id="import" class="key">+ Add a file</button>
+<p id="dropHint">Or drop files anywhere on this page.</p>
 <div id="records"></div>
 </article>
 <article id="security" hidden>
 <h2>Keep a spare copy.</h2>
 <p id="state"></p>
 <p>Back up before removing this extension. Keep the passphrase somewhere safe. There is no recovery service.</p>
+<label id="keepRow" hidden>Keep unlocked for<select id="keep"><option value="0">Lock when closed</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 hour</option></select></label>
 <label>Passphrase (12+ characters)<input id="secret" type="password" autocomplete="new-password"></label>
 <label>Repeat for a new passphrase<input id="repeat" type="password" autocomplete="new-password"></label>
 <button id="protect" class="key">Encrypt vault</button>
@@ -40,5 +47,22 @@
 <button id="forget">Forget site field choices</button>
 </article>
 </div>
+<dialog id="guard" aria-labelledby="guardTitle"><form id="guardForm">
+<h2 id="guardTitle">Protect these first?</h2>
+<p>You are saving identity details. A passphrase encrypts everything in this vault. It cannot be recovered if you forget it.</p>
+<label>New passphrase (12+ characters)<input id="guardSecret" type="password" autocomplete="new-password"></label>
+<label>Repeat passphrase<input id="guardRepeat" type="password" autocomplete="new-password"></label>
+<p id="guardError" role="alert"></p>
+<button class="key">Encrypt and save</button>
+<div class="bar"><button type="button" id="guardSkip">Save without encryption</button><button type="button" id="guardCancel">Cancel</button></div>
+</form></dialog>
+<dialog id="cropper" aria-labelledby="cropTitle"><form id="cropForm">
+<h2 id="cropTitle">Crop photo</h2>
+<canvas id="cropStage" tabindex="0" role="application" aria-label="Crop preview. Drag or use arrow keys to move. Plus and minus zoom."></canvas>
+<small>Drag to move · <span id="cropSize" role="status"></span></small>
+<label>Zoom<input id="cropZoom" type="range" min="1" max="5" step="0.01" value="1"></label>
+<label>Shape<select id="cropShape"><option value="0">Original shape</option><option value="0.7777777778">Passport 35 × 45</option><option value="0.75">Portrait 3 × 4</option><option value="1">Square</option><option value="2.7777777778">Signature strip</option></select></label>
+<div class="bar"><button type="button" id="cropRotate">Rotate</button><button type="button" id="cropReplace">Replace original</button><button type="button" id="cropCancel">Cancel</button><button class="key" id="cropDone">Use this crop</button></div>
+</form></dialog>
 <footer role="status" id="status">Opening local files…</footer>
 </body></html>

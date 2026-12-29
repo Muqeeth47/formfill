@@ -15,7 +15,7 @@ const server=require('node:http').createServer((req,res)=>{
  // Loopback only. The test worker locates the generated ID after a restart.
  manifest.host_permissions=['http://127.0.0.1/*'];
  manifest.background={service_worker:'qa.js'};
- fs.writeFileSync(path.join(dir,'qa.js'),'chrome.runtime.onInstalled.addListener(()=>{});');
+ fs.writeFileSync(path.join(dir,'qa.js'),"importScripts('background.js');");
  fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
  let context,p,form,extensionURL;
  const errors=[];
@@ -42,7 +42,7 @@ const server=require('node:http').createServer((req,res)=>{
    await launch();
    await tab('Details');
    await p.getByLabel('Legal name',{exact:true}).fill('Asha Rao');
-   await p.getByLabel('City',{exact:true}).fill('Kurnool');
+   await p.fill('#search','City');await p.getByLabel('City',{exact:true}).fill('Kurnool');
    await tab('Save details');
    await tab('Files');
    const pic=await p.evaluate(async()=>Array.from(new Uint8Array(await (await drawing(portrait,1050,1350,'photo.jpg')).file.arrayBuffer())));
@@ -65,8 +65,17 @@ const server=require('node:http').createServer((req,res)=>{
    assert.equal(await menus.first().inputValue(),'text:Legal name');
    await menus.nth(1).selectOption('text:City');
    await tab('Prepare files');
-   await p.waitForSelector('#copies img');
+   await p.waitForSelector('#copies img',{timeout:30000}); // Background tabs throttle image encoding.
    assert.equal(await form.locator('input').first().inputValue(),'');
+   // The form asks for 300 x 400, so the crop is locked to that shape.
+   const before=await p.textContent('#copies a');
+   await p.getByText('Adjust crop',{exact:true}).click();await p.waitForSelector('#cropper[open]');
+   assert.equal(await p.isVisible('#cropShape'),false);
+   assert.equal(await p.textContent('#cropSize'),'1013 × 1350 px');
+   await p.locator('#cropZoom').fill('2.5');await p.click('#cropDone');
+   await p.waitForFunction(text=>{const a=document.querySelector('#copies a');return a&&a.textContent!==text&&document.querySelector('#copies img');},before,{timeout:30000});
+   assert.equal(await p.locator('#copies a').getAttribute('download'),'photo-300x400.jpg');
+   assert.equal(await p.evaluate(()=>data.docs.length),1);
    await tab('Fill selected');await status('3 of 3');
    assert.equal(await form.locator('input').first().inputValue(),'Asha Rao');
    assert.equal(await form.locator('input').nth(1).inputValue(),'Kurnool');
@@ -100,11 +109,11 @@ const server=require('node:http').createServer((req,res)=>{
    const damaged=JSON.parse(backup);damaged.cipher='AAAA'+damaged.cipher.slice(4);
    const restore=buffer=>p.setInputFiles('#backup',{name:'test.dastavez',mimeType:'application/octet-stream',buffer});
    await restore(Buffer.from(JSON.stringify(damaged)));await status('damaged');
-   await tab('Details');await p.getByLabel('City',{exact:true}).fill('Other');await tab('Save details');
+   await tab('Details');await p.fill('#search','City');await p.getByLabel('City',{exact:true}).fill('Other');await tab('Save details');
    await tab('Backup');await p.fill('#secret',secret);
    p.once('dialog',d=>d.accept());
    await restore(backup);await status('restored');
-   await tab('Details');assert.equal(await p.getByLabel('City',{exact:true}).inputValue(),'Kurnool');
+   await tab('Details');await p.fill('#search','City');assert.equal(await p.getByLabel('City',{exact:true}).inputValue(),'Kurnool');
    await p.click('#lock');await p.waitForSelector('#unlock');
    assert.deepEqual(errors,[]);
    console.log('Tamper handling, backup restore and lock passed');

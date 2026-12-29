@@ -224,3 +224,7 @@ label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #profileRows,#reviewRows,#pixels{display:grid;grid-template-columns:1fr 1fr;gap:0 .6em}
  #reviewRows label{min-height:2.25em}
 }
+dialog a{color:var(--ballpoint);text-decoration:underline}
+#install p{font-size:15px;margin:7px 0 15px}
+#how{font-weight:700;color:var(--ballpoint)}
+@media(max-width:380px){footer{gap:.55em;font-size:10px}}

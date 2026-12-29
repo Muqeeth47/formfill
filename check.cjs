@@ -10,7 +10,7 @@ await p.evaluate(()=>document.fonts.ready);
 console.log(await p.evaluate(()=>Array.from(document.fonts,f=>f.status)));
 for(const [width,height] of [[1280,720],[1440,900],[1024,768],[390,844],[360,640],[320,568],[768,1024],[844,390],[1366,768],[851,501],[601,620],[768,560],[915,412],[375,667]]){
  await p.setViewportSize({width,height});
- const dimensions=await p.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,document.documentElement.scrollHeight-innerHeight,...['nav','.sheet','#fill'].map(s=>{let r=document.querySelector(s).getBoundingClientRect(),a=document.querySelector('section').getBoundingClientRect();return Math.round(Math.min(r.top-a.top,a.bottom-r.bottom))})]); console.log(width,height,dimensions);assert.ok(dimensions.every((v,i)=>i<2?v===0:v>=0));
+ const dimensions=await p.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,...['nav','.sheet','#fill'].map(s=>{let r=document.querySelector(s).getBoundingClientRect(),a=document.querySelector('section').getBoundingClientRect();return Math.round(Math.min(r.top-a.top,a.bottom-r.bottom))})]); console.log(width,height,dimensions);assert.ok(dimensions.every((v,i)=>i<1?v===0:v>=0));
  if(process.env.PREVIEW && [1280,390,360].includes(width))await p.screenshot({path:require('path').join('.','form'+width+'.png')});
 }
 for (const tab of await p.locator('nav button').all()){
@@ -19,7 +19,10 @@ for (const tab of await p.locator('nav button').all()){
  assert.ok(await p.inputValue('#field-2'));await p.click('#fill');
  assert.equal(await p.inputValue('#field-2'),'');
 }
-await p.click('#privacy');await p.locator('#info button').click();
+const links=await p.locator('a[href]').evaluateAll(list=>list.map(a=>a.getAttribute('href')));
+for(const link of links)if(link.startsWith('#'))assert.equal(await p.locator(link).count(),1,link);
+assert.equal(await p.locator('footer .made a').getAttribute('href'),'https://www.wedevit.in/');
+assert.equal(await p.locator('footer .made a').textContent(),'DEVIT.');
 console.log('interactions OK')
 await p.setViewportSize({width:1280,height:720});
 await p.locator('nav button').first().click();
@@ -57,7 +60,7 @@ for(const [width,height] of [[1280,720],[320,568],[390,844],[844,390]]){
  assert.deepEqual(details.slice(0,2),[350,450]);
  assert.ok(details[2]>=20000 && details[2]<=50000);
  assert.deepEqual(details.slice(3),['image/jpeg',2]);
- assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight));
+ assert.ok(await p.evaluate(()=>{const r=document.querySelector('.sheet').getBoundingClientRect(),a=document.querySelector('section').getBoundingClientRect();return r.top>=a.top&&r.bottom<=a.bottom&&document.documentElement.scrollWidth<=innerWidth;}));
  if(process.env.PREVIEW && width===1280) await p.screenshot({path:'form-filled.png'});
 }
 await p.setViewportSize({width:360,height:640});

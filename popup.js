@@ -2,13 +2,11 @@
 const $=id=>document.getElementById(id);
 const sections=['fillPage','editor','cabinet','security'];
 const tabs=[...document.querySelectorAll('nav button')];
-const templates=[
- ['Legal name','Date of birth','Father name','Mother name','Address','City','State','PIN code','ID number','Email','Phone'],
- ['Full name','Email','Phone','LinkedIn','GitHub','Portfolio','Current CTC','Expected CTC','Notice period','Cover note'],
- ['Full name','Email','Phone','Institution','GPA','Roll number','Course'],
- []
-];
-let data,panel=0,replaceId,scanVersion=0,dirty=false,locked=false;
+let data,panel=0,replaceId,scanVersion=0,dirty=false,locked=false,pick=null;
+// A detached page keeps working on the tab it was opened from.
+const query=new URLSearchParams(location.search);
+const sourceId=/^\d+$/.test(query.get('tab')||'')?Number(query.get('tab')):null;
+let filling=false;
 const urls=[];
 function node(tag,text){
   const item=document.createElement(tag);
@@ -42,18 +40,120 @@ function clearView(){
   scanVersion++;
   urls.splice(0).forEach(url=>URL.revokeObjectURL(url));
   for(const id of ['records','copies','reviewList','rows']) $(id).replaceChildren();
+  if($('search')) $('search').value='';
   for(const id of ['secret','repeat','phrase','backup','file']) $(id).value='';
   $('apply').disabled=true;$('apply').onclick=null;
 }
 async function commit(change){
+  for(let attempt=0;;attempt++){
+    const next=structuredClone(data);
+    change(next);
+    try{await Vault.save(next);data=next;break;}
+    catch(err){if(!err.stale||attempt||!await refresh())throw err;}
+  }
+  announce('saved');
+}
+// Several forms can be open at once, each with its own view of the same vault.
+const views=new BroadcastChannel('dastavez');
+const announce=type=>views.postMessage(type);
+async function refresh(){
+  let fresh=await Vault.reload().catch(()=>null);
+  if(!fresh&&memory()){
+    const {unlocked}=await memory().get('unlocked');
+    if(unlocked?.until>Date.now())fresh=await Vault.resume(unlocked.key).catch(()=>null);
+  }
+  if(!fresh)return false;
+  data={...fresh,active:data.active}; // Each view keeps its own profile.
+  return true;
+}
+views.onmessage=safe(async({data:type})=>{
+  if(!data||locked)return;
+  if(type==='lock'){if(Vault.encrypted())await lockView();return;}
+  if(!await refresh()){locked=true;location.reload();return;}
+  if(dirty||filling||$('guard').open||$('cropper').open||panel===3)return;
+  if(panel===0&&touched()){note('Your vault changed in another tab. Scan again to use the latest.');return;}
+  show(panel);
+});
+async function lockView(){locked=true;await draftJob;clearView();location.reload();}
+const touched=()=>!!$('reviewList').querySelector('[data-changed]')||!!$('copies').childNodes.length;
+// Browser session memory: cleared when the browser closes, unavailable to websites.
+const memory=()=>webMode?null:api.storage?.session;
+const keepMinutes=()=>[0,5,15,60].includes(data.keep)?data.keep:15;
+async function remember(){
+  if(!memory())return;
+  if(Vault.encrypted()&&keepMinutes()){
+    await memory().set({unlocked:{key:await Vault.rawKey(),until:Date.now()+keepMinutes()*60000}});
+    await api.alarms.create('lock',{delayInMinutes:keepMinutes()});
+  }else await memory().remove('unlocked');
+}
+async function openVault(){
+  const value=await Vault.init();
+  if(value||!memory())return value;
+  const {unlocked}=await memory().get('unlocked');
+  if(!unlocked)return null;
+  try{if(unlocked.until>Date.now())return await Vault.resume(unlocked.key);}catch{ /* Ask for the passphrase instead. */ }
+  await memory().remove('unlocked');
+  return null;
+}
+let draftJob=Promise.resolve(),editorBase={own:[],shared:[]};
+const draftSlot=sourceId===null?'draft':'draft:'+sourceId;
+function edited(){
+  dirty=true;
+  if(!memory())return;
+  const draft={active:data.active,base:editorBase,...editorRows(true)};
+  draftJob=draftJob.then(async()=>{if(dirty)await memory().set({[draftSlot]:await Vault.sealDraft(draft)});}).catch(()=>{});
+}
+// Applies only what was edited here, so another view's new answers survive.
+function mergeEdits(latest,rows,before){
+  const base=new Map(before),mine=new Map(rows),result=new Map(latest);
+  for(const name of new Set([...base.keys(),...mine.keys()])){
+    if(base.get(name)===mine.get(name))continue;
+    if(mine.has(name))result.set(name,mine.get(name));else result.delete(name);
+  }
+  return [...result];
+}
+function dropDraft(){
+  dirty=false;
+  if(memory())draftJob=draftJob.then(()=>memory().remove(draftSlot)).catch(()=>{});
+}
+addEventListener('beforeunload',e=>{if(webMode&&dirty)e.preventDefault();});
+const sensitiveName=/a+dha+r|\bpan\b|passport|voter|licen[cs]e|\bid number|visa number|bank|account n|ifsc|\bupi\b/i;
+const sensitiveKinds=['ID','Address proof'];
+function askProtect(){
+  return new Promise(resolve=>{
+    let answer=null;
+    const box=$('guard');
+    const finish=value=>{answer=value;box.close();};
+    $('guardSecret').value=$('guardRepeat').value=$('guardError').textContent='';
+    $('guardForm').onsubmit=e=>{
+      e.preventDefault();
+      const pass=$('guardSecret').value;
+      $('guardError').textContent=pass.length<12?'Use at least 12 characters.':pass!==$('guardRepeat').value?'Passphrases do not match.':'';
+      if(!$('guardError').textContent)finish({pass});
+    };
+    $('guardSkip').onclick=()=>finish({});
+    $('guardCancel').onclick=()=>finish(null);
+    box.onclose=()=>{$('guardSecret').value=$('guardRepeat').value='';resolve(answer);};
+    box.showModal();
+  });
+}
+// Saves a change, offering encryption the first time it holds identity details.
+async function commitGuarded(change,sensitive){
+  if(!sensitive||Vault.encrypted()||data.plainOk){await commit(change);return true;}
+  const answer=await askProtect();
+  if(!answer){note('Not saved. Your entries are still here.');return false;}
+  if(!answer.pass){await commit(v=>{change(v);v.plainOk=true;});return true;}
   const next=structuredClone(data);
   change(next);
-  await Vault.save(next);
-  data=next;
+  await Vault.protect(next,answer.pass,false);
+  data=next;await remember();announce('saved');
+  return true;
 }
-function show(index){
-  if(dirty && !confirm('Discard unsaved details?')) return false;
-  dirty=false;
+function show(index,draft){
+  if(dirty){
+    if(!confirm('Discard unsaved details?')) return false;
+    dropDraft();
+  }
   clearView();
   panel=index;
   tabs.forEach((tab,i)=>{
@@ -65,53 +165,41 @@ function show(index){
   $('kind').value=String(data.active);
   $('kind').selectedIndex=data.active;
   $('lock').hidden=!Vault.encrypted();
-  note(Vault.encrypted()?'Locked when you close this popup.':'Saved only in this browser. Encryption is off.');
+  note(Vault.encrypted()?(memory()&&keepMinutes()?'Encrypted. Stays unlocked for '+keepMinutes()+' minutes.':'Locked when you close this view.'):'Saved only in this browser. Encryption is off.');
   if(index===0) safe(scan)();
-  if(index===1){
-    const saved=data.profiles[data.active];
-    const fields=saved.length?saved:templates[data.active].map(k=>[k,'']);
-    fields.forEach(([name,value])=>addRow(name,value));
-    if(!fields.length)addRow();
-  }
+  if(index===1){editorBase=draft?.base||structuredClone({own:data.profiles[data.active],shared:data.shared});renderEditor(draft||editorBase);}
   if(index===2) listFiles();
   if(index===3){
     $('state').textContent=Vault.encrypted()?'Your vault is encrypted.':'Your vault is stored locally without encryption.';
+    $('keepRow').hidden=!Vault.encrypted()||!memory();$('keep').value=String(keepMinutes());
     $('protect').textContent=Vault.encrypted()?'Change passphrase':'Encrypt vault';
   }
   return true;
 }
-function ready(value){
+async function ready(value){
   data=value;
-  $('unlock').hidden=!!value;$('desk').hidden=!value;
-  if(value) show(0);
-  else{note('Enter your passphrase to continue.');$('phrase').focus();}
+  $('unlock').hidden=!!value;$('desk').hidden=!value;$('detach').hidden=webMode||sourceId!==null;
+  if(!value){note('Enter your passphrase to continue.');$('phrase').focus();return;}
+  let draft;
+  if(memory()){
+    await remember();
+    const saved=await memory().get([draftSlot,'pick']);
+    await memory().remove('pick');
+    api.action.setBadgeText({text:''});
+    if(saved.pick&&Date.now()-saved.pick.at<120000)pick=saved.pick;
+    if(saved[draftSlot])try{draft=await Vault.openDraft(saved[draftSlot]);}catch{ /* From an older vault. */ }
+  }
+  if(draft?.active!==data.active||pick){show(sourceId!==null&&sections[query.get('panel')]?Number(query.get('panel')):0);return;}
+  show(1,draft);
+  dirty=true;note('Your unsaved changes are back. Save them when ready.');
 }
 tabs.forEach((t,i)=>t.onclick=()=>show(i));
 $('kind').onchange=safe(async()=>{
   const index=$('kind').selectedIndex;
   $('kind').selectedIndex=data.active;
   if(dirty&&!confirm('Discard unsaved details?'))return;
-  await commit(v=>v.active=index);dirty=false;show(panel);
-});
-function addRow(name='',value=''){
-  const row=node('div');row.className='bar';
-  const key=node('input'),input=node('input');
-  key.placeholder='Field name';key.value=name;key.maxLength=80;
-  key.setAttribute('aria-label','Field name');
-  input.placeholder='Your answer';input.value=value;input.maxLength=5000;
-  input.setAttribute('aria-label',name||'Your answer');
-  if(name==='Date of birth')input.type='date';
-  for(const el of [key,input]){el.autocomplete='off';el.oninput=()=>dirty=true;}
-  const remove=button('Remove',()=>{row.remove();dirty=true;});
-  row.append(key,input,remove);$('rows').append(row);
-  return key;
-}
-$('add').onclick=()=>{dirty=true;addRow().focus();};
-$('detailsForm').onsubmit=safe(async()=>{
-  const rows=Array.from($('rows').children,row=>Array.from(row.querySelectorAll('input'),i=>i.value.trim())).filter(([k,v])=>k||v);
-  if(rows.some(([k])=>!k)||new Set(rows.map(([k])=>k.toLowerCase())).size!==rows.length) throw Error('Give every field a distinct name.');
-  await commit(v=>v.profiles[v.active]=rows);
-  dirty=false;show(0);note('Profile saved.');
+  if(dirty)dropDraft();
+  await commit(v=>v.active=index);show(panel);
 });
 function chooseFile(id){
   replaceId=id;$('file').click();
@@ -119,9 +207,12 @@ function chooseFile(id){
 $('import').onclick=()=>chooseFile(null);
 $('category').onchange=()=>show(2);
 $('file').onchange=safe(async()=>{
-  const file=$('file').files[0],kind=$('category').value,id=replaceId;
+  const file=$('file').files[0],id=replaceId;
   $('file').value='';
-  if(!file)return;
+  if(file)await addFile(file,id);
+});
+async function addFile(file,id){
+  const kind=$('category').value;
   if(file.type==='application/pdf'){
     if(['Photo','Signature'].includes(kind))throw Error('Choose a photo or signature image.');
     await pdfDocument(file);
@@ -132,13 +223,25 @@ $('file').onchange=safe(async()=>{
     if(pixels>40000000)throw Error('Choose an image under 40 megapixels.');
   }
   const doc={...await encodeFile(file),kind,id:id||crypto.randomUUID()};
-  await commit(v=>{
+  const saved=await commitGuarded(v=>{
     const index=v.docs.findIndex(d=>d.id===id);
     if(index<0)v.docs.push(doc);
     else v.docs[index]=doc;
-  });
+  },sensitiveKinds.includes(kind));
+  if(!saved){note('File not added.');return false;}
   show(2);note('Saved '+doc.name);
-});
+  return true;
+}
+// Dropping outside the page must never navigate away from the vault.
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',safe(async e=>{
+  const files=[...e.dataTransfer?.files||[]];
+  if(!files.length||!data||$('guard').open||$('cropper').open)return;
+  if(panel!==2&&!show(2))return;
+  let count=0;
+  for(const file of files){if(!await addFile(file,null))return;count++;}
+  if(count>1)note('Saved '+count+' files as '+$('category').value+'.');
+}));
 function listFiles(){
   const docs=data.docs.filter(d=>d.kind===$('category').value);
   if(!docs.length)$('records').append(node('p','No files in this section yet.'));
@@ -159,7 +262,10 @@ function listFiles(){
       const suffix={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','application/pdf':'.pdf'}[doc.type];
       await commit(v=>v.docs.find(d=>d.id===doc.id).name=name.trim().replace(/[\\/:*?"<>|]/g,'-')+suffix);
       show(2);
-    }),button('Replace',()=>chooseFile(doc.id)),button('Delete',async()=>{
+    }),...(doc.type==='application/pdf'?[]:[button('Crop',async()=>{
+      const crop=await askCrop(file,{save:true});
+      if(crop)await addFile(crop.file,crop.replace?doc.id:null);
+    })]),button('Replace',()=>chooseFile(doc.id)),button('Delete',async()=>{
       if(!confirm('Delete '+doc.name+' from this vault?'))return;
       await commit(v=>{v.docs=v.docs.filter(d=>d.id!==doc.id);
         for(const k in v.matches)if(v.matches[k]===doc.id)delete v.matches[k];});
@@ -173,9 +279,17 @@ function pass(){
   return $('secret').value;
 }
 $('unlock').onsubmit=safe(async()=>ready(await Vault.unlock($('phrase').value)));
-$('lock').onclick=()=>{locked=true;clearView();location.reload();};
+$('lock').onclick=safe(async()=>{
+  locked=true;
+  await memory()?.remove('unlocked');
+  announce('lock');await lockView();
+});
+$('keep').onchange=safe(async()=>{
+  await commit(v=>v.keep=Number($('keep').value));
+  await remember();show(3);
+});
 $('protect').onclick=safe(async()=>{
-  await Vault.protect(data,pass(),false);show(3);note('Encrypted. Reopen to unlock.');
+  await Vault.protect(data,pass(),false);await remember();announce('saved');show(3);note('Encrypted. Keep your passphrase somewhere safe.');
 });
 $('export').onclick=safe(async()=>{
   const backup=await Vault.protect(data,pass(),true);
@@ -187,7 +301,7 @@ $('backup').onchange=safe(async()=>{
   const file=$('backup').files[0];$('backup').value='';
   if(!file)return;
   const result=await Vault.restore(await file.text(),$('secret').value);
-  if(result){data=result;show(3);note('Backup restored and encrypted.');}
+  if(result){data=result;await remember();announce('saved');dropDraft();show(3);note('Backup restored and encrypted.');}
 });
 $('forget').onclick=safe(async()=>{await commit(v=>v.matches={});note('Field choices cleared.');});
 function requirements(field){
@@ -219,83 +333,163 @@ function accepts(field,mime,name){
   return !types.length||types.some(t=>t===mime||t===mime.split('/')[0]+'/*'||(t.startsWith('.')&&name.toLowerCase().endsWith(t)));
 }
 async function scan(){
+  if(webMode)return portable();
   const version=++scanVersion;
   const active=()=>version===scanVersion&&!locked;
   const root=$('reviewList'),apply=$('apply');
-  root.replaceChildren();$('copies').replaceChildren();
+  root.replaceChildren();$('copies').replaceChildren();$('fillSummary').hidden=true;
   $('origin').textContent='Looking for an open form…';
   apply.disabled=true;apply.textContent='Fill selected';
-  let tab,scan;
+  let tab,frames;
   try{
-    [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-    [scan]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:siteFields});
-    if(!/^https?:/.test(scan.result.url))throw Error();
+    if(sourceId===null)[tab]=await api.tabs.query({active:true,currentWindow:true});
+    else{
+      tab=await api.tabs.get(sourceId).catch(()=>null);
+      if(!tab){sourceClosed();return;}
+      $('goto').hidden=false;showSource(tab);
+    }
+    const results=await api.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:siteFields});
+    const main=results.find(r=>r.frameId===0)||results[0];
+    if(!/^https?:/.test(main.result.url))throw Error();
+    // Embedded forms count only when they belong to the site shown to the user.
+    frames=[main,...results.filter(r=>r!==main&&r.result?.origin===main.result.origin)];
   }catch{
-    if(active())$('origin').textContent='Open Dastavez on a website to fill it. You can still manage your files here.';
+    if(active())$('origin').textContent=sourceId===null?'Open Dastavez on a website to fill it. You can still manage your files here.':
+      'The form tab moved to a page Dastavez cannot read. Go to the form, click the Dastavez button there, then scan again here.';
     return;
   }
   if(!active())return;
-  const {fields,url}=scan.result,origin=new URL(url).origin;
+  const origin=new URL(frames[0].result.url).origin;
+  const found=frames.flatMap(frame=>frame.result.fields.map(field=>({frame,field})));
   $('origin').textContent=origin;
-  const inputs=data.profiles[data.active].filter(([,value])=>value).map(([name,value])=>({name,value,id:'text:'+name}));
+  const inputs=answersFor(data,data.active).map(a=>({...a,id:'text:'+a.name}));
   const docs=data.docs;
-  if(!fields.length){root.append(node('p','No empty supported fields here. For embedded forms, use a file download.'));return;}
-  const mappings=[];
-  for(const field of fields){
+  if(!found.length){root.append(node('p','No empty supported fields here. If the form is embedded from another site, open it in its own tab.'));return;}
+  const target=pick?.tabId===tab.id?frames.find(f=>(f.frameId||0)===pick.frameId):null;
+  const picked=target&&found.find(({frame,field})=>frame===target&&field.i===target.result.focus);
+  if(pick&&!picked)note('That box already has text or cannot be filled. Showing every field.');
+  pick=null;
+  const mappings=[],groups={};
+  for(const [name,title] of [['ready','Ready to fill'],['choice','Needs your choice'],['rest','Not saved or skipped']]){
+    groups[name]=node('details');groups[name].append(node('summary',title));
+  }
+  for(const {frame,field} of picked?[picked]:found){
     const files=field.type==='file';
-    const options=files?docs:inputs;
+    const options=files?docs:field.type==='checkbox'?inputs.filter(o=>/^(?:y|yes|true)$/i.test(o.value.trim())):inputs;
     const row=node('div'),menu=node('select');
-    const label=node('label',field.label);
+    row.className='field';
+    const label=node('label');label.append(node('span',field.label));
     menu.add(new Option('Skip',''));
     const key=JSON.stringify([origin,data.active,field.key,field.label,field.type]);
-    const remembered=data.matches[key];
-    const matches=[];
+    const learned=data.matches[key];
+    const matches=[[],[],[]];
     for(const item of options){
       const name=files?item.kind:item.name;
       menu.add(new Option(files?name+' · '+item.name:name+' · '+item.value,item.id));
-      const clean=field.label.replace(/\d+\s*(?:px|x|×|kb|mb).*$/i,'').replace(/\s*[(\[].*$/,'').trim();
-      if(sameLabel(name,clean)||sameLabel(name,field.key))matches.push(item.id);
+      matches[matchField(name,field)].push(item);
     }
-    if(remembered!==undefined)menu.value=remembered;
-    else if(matches.length===1)menu.value=matches[0];
+    if(!files)menu.add(new Option('Type an answer…','type'));
+    const best=matches[2].length?matches[2]:matches[1];
+    // A profile's own answer beats a shared one with the same meaning.
+    const own=best.filter(item=>item.own);
+    const auto=best.length===1?best[0]:own.length===1?own[0]:null;
+    if(learned===''||options.some(o=>o.id===learned))menu.value=learned;
+    else menu.value=auto?.id||'';
+    const group=menu.value?'ready':learned===''?'rest':best.length>1||(files&&docs.length)?'choice':'rest';
     label.append(menu);row.append(label);
     if(files){
       const r=requirements(field);
       row.append(node('small',[field.accept,r.width?r.width+' × '+r.height+' px':'',r.max?(r.min?r.min+'–':'Up to ')+r.max+' KB':''].filter(Boolean).join(' · ')||'No size limit detected'));
     }
-    menu.onchange=()=>{menu.dataset.changed='yes';sync();};
-    root.append(row);mappings.push({field,menu,key,options,files});
+    const mapping={frame,field,menu,key,options,files,group,row,crop:null,done:false,typed:()=>'',remember:()=>false};
+    const preview=node('small');
+    let refreshEntry=()=>{};
+    const update=()=>{
+      const value=options.find(o=>o.id===menu.value)?.value;
+      const text=value&&fitValue(value,field);
+      preview.textContent=text&&text!==value?'Will enter '+text:'';
+      refreshEntry();
+    };
+    if(!files){
+      const box=node('div'),entry=node(field.choices?'select':field.type==='textarea'?'textarea':'input');
+      box.className='typed';
+      if(field.choices){entry.add(new Option('Choose an answer',''));for(const choice of field.choices.split('\n'))entry.add(new Option(choice,choice));}
+      else{if(field.type==='date')entry.type='date';entry.placeholder=field.format||'Type an answer';entry.autocomplete='off';}
+      entry.setAttribute('aria-label','Answer for '+field.label);
+      const keep=node('label'),tick=node('input');tick.type='checkbox';
+      const name=answerName(field,data,data.active),saved=inputs.some(o=>o.name===name);
+      keep.className='keep';
+      keep.append(tick,(saved?'Replace saved ':'Remember as ')+name+(isShared(data,data.active,name)?' for all profiles':''));
+      box.append(entry,keep);row.append(box);
+      mapping.name=name;mapping.entry=entry;mapping.tick=tick;
+      mapping.typed=()=>menu.value==='type'?entry.value.trim():'';
+      mapping.remember=()=>!!mapping.typed()&&tick.checked;
+      refreshEntry=()=>{
+        box.hidden=!(menu.value==='type'||(group==='rest'&&!menu.value));
+        keep.hidden=!mapping.typed();
+      };
+      entry.addEventListener('input',()=>{if(entry.value)menu.value='type';menu.dataset.changed='yes';if($('status').classList.contains('error'))note('');refreshEntry();sync();});
+    }
+    update();row.append(preview);
+    menu.onchange=()=>{menu.dataset.changed='yes';mapping.crop=null;update();sync();if(menu.value==='type')mapping.entry.focus();};
+    groups[group].append(row);mappings.push(mapping);
   }
+  for(const group of Object.values(groups))if(group.childNodes.length>1)root.append(group);
+  groups.ready.open=groups.choice.open=true;
+  groups.rest.open=!!picked||!mappings.some(m=>m.group!=='rest');
+  if(picked)root.append(button('Show every field',scan));
   let prepared=null;
-  const chosen=()=>mappings.filter(m=>m.menu.value);
+  const chosen=()=>mappings.filter(m=>!m.done&&(m.menu.value==='type'?m.typed():m.menu.value));
+  function count(){
+    const ready=new Set(chosen()),left=mappings.filter(m=>!m.done&&!ready.has(m));
+    const need=left.filter(m=>m.group==='choice'&&!m.menu.dataset.changed).length,done=mappings.filter(m=>m.done).length;
+    $('fillSummary').textContent=[done&&done+' filled',ready.size+' ready',need&&need+(need===1?' needs':' need')+' your choice',left.length-need&&left.length-need+' not saved or skipped'].filter(Boolean).join(' · ');
+    $('fillSummary').hidden=false;
+  }
   function sync(){
     prepared=null;
     $('copies').replaceChildren();
     apply.disabled=!chosen().length;
     apply.textContent=chosen().some(m=>m.files)?'Prepare files':'Fill selected';
+    count();
   }
   sync();
-  if(!inputs.length&&!docs.length)note('Start with Details or Files, then return to Fill.');
+  if(!inputs.length&&!docs.length)note('Nothing saved yet. Type answers here and tick Remember, or start in Details.');
   apply.onclick=safe(async()=>{
-    apply.disabled=true;
-    for(const m of mappings)m.menu.disabled=true;
+    apply.disabled=filling=true;
+    const lock=on=>{for(const m of mappings)for(const el of [m.menu,m.entry,m.tick])if(el)el.disabled=on||m.done;};
+    lock(true);
     try{
       if(!prepared){
+        // Check remembered dates first, so a mistake can be fixed before anything is filled.
+        for(const m of chosen())if(m.remember()){
+          m.saved=m.typed();
+          if(datePreset(m.name)&&!(m.saved=dateToISO(m.saved,m.field.format)))throw Error('To remember '+m.name+', type the full date as '+(m.field.format||'DD/MM/YYYY')+'.');
+        }
         const changes=[];
         $('copies').replaceChildren();
-        for(const {field,options,files,menu} of chosen()){
+        for(const mapping of chosen()){
+          const {field,options,files,menu}=mapping;
+          if(mapping.typed()){changes.push({mapping,field,value:mapping.typed(),file:null});continue;}
           const source=options.find(o=>o.id===menu.value);
-          if(!files){changes.push({field,value:source.value,file:null});continue;}
-          const file=await prepareForSite(source,field,active);
+          if(!files){changes.push({mapping,field,value:fitValue(source.value,field),file:null});continue;}
+          const file=await prepareForSite(mapping.crop||source,field,active);
           if(!active())return;
           const link=download(file);
           link.textContent=field.label+' · '+kb(file)+' ↓';
           $('copies').append(link);
           if(file.type.startsWith('image/')){
-            const img=node('img');img.alt=field.label;img.src=link.href;$('copies').append(img);
+            const img=node('img');img.alt=field.label;img.src=link.href;$('copies').append(img,button('Adjust crop',async()=>{
+              if(filling)return;
+              const rule=requirements(field);
+              const crop=await askCrop(fromDoc(source),{ratio:rule.width?rule.width/rule.height:null});
+              if(!crop||!active())return;
+              mapping.crop={...source,...await encodeFile(crop.file)};
+              prepared=null;apply.disabled=false;apply.click();
+            }));
           }
           if(!accepts(field,file.type,file.name)) throw Error('File type mismatch. Choose a different file or skip this field.');
-          changes.push({field,file:await encodeFile(file),value:null});
+          changes.push({mapping,field,file:await encodeFile(file),value:null});
         }
         if(!active())return;
         prepared=changes;
@@ -305,24 +499,125 @@ async function scan(){
           return;
         }
       }
-      const [response]=await chrome.scripting.executeScript({target:{tabId:tab.id,documentIds:[scan.documentId]},func:siteFields,args:[prepared,url]});
+      const done=new Set();
+      let current=false;
+      for(const frame of frames){
+        const part=prepared.filter(c=>c.mapping.frame===frame);
+        if(!part.length)continue;
+        const target=frame.documentId?{documentIds:[frame.documentId]}:{frameIds:[frame.frameId||0]};
+        try{
+          const [response]=await api.scripting.executeScript({target:{tabId:tab.id,...target},func:siteFields,
+            args:[part.map(({field,value,file})=>({field,value,file})),frame.result.url,frame.result.marker]});
+          if(!active())return;
+          if(!response.result?.filled)continue;
+          current=true;
+          for(const c of part)if(response.result.filled.includes(c.field.i))done.add(c.mapping);
+        }catch{ /* This frame was replaced. The count below reports what was skipped. */ }
+      }
       if(!active())return;
-      const filled=response.result?.filled;
-      if(!filled)throw Error('The page changed. Scan again.');
-      const count=prepared.length;
-      const corrected=mappings.filter(m=>m.menu.dataset.changed&&(!m.menu.value||filled.includes(m.field.i)));
-      if(corrected.length)await commit(v=>{for(const m of corrected)v.matches[m.key]=m.menu.value;});
-      for(const m of mappings)if(filled.includes(m.field.i))m.menu.value='';
-      prepared=null;
+      if(!current)throw Error('The page changed. Scan again.');
+      const total=prepared.length;
+      const corrected=mappings.filter(m=>!m.done&&m.menu.dataset.changed&&m.menu.value!=='type'&&(!m.menu.value||done.has(m)));
+      const learned=[...done].filter(m=>m.remember());
+      for(const m of done){m.done=true;m.row.classList.add('done');m.row.append(node('small','✓ Filled'));}
+      prepared=null;count();
+      let kept=true;
+      if(corrected.length||learned.length)kept=await commitGuarded(v=>{
+        for(const m of corrected)v.matches[m.key]=m.menu.value;
+        for(const m of learned){setAnswer(v,v.active,m.name,m.saved);v.matches[m.key]='text:'+m.name;}
+      },learned.some(m=>sensitiveName.test(m.name)));
       apply.textContent=chosen().some(m=>m.files)?'Prepare files':'Fill selected';
-      note(filled.length+' of '+count+' filled. '+(filled.length===count?'Review on the website.':'Check skipped fields or download your files.'));
+      note(done.size+' of '+total+' filled. '+(learned.length?(kept?'Remembered '+learned.length+'. ':'Nothing was remembered. '):'')+(done.size===total?'Review on the website.':'Check skipped fields or download your files.'));
     }finally{
+      filling=false;
       if(active()){
-        for(const m of mappings)m.menu.disabled=false;
+        lock(false);
         apply.disabled=!chosen().length;
       }
     }
   });
 }
 $('scan').onclick=safe(scan);
-safe(async()=>ready(await Vault.init()))();
+// The form's own name leads, so several Dastavez tabs are easy to tell apart.
+let sourceName='';
+function showSource(tab,closed=false){
+  const clean=text=>(text||'').replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim();
+  let host='';
+  try{host=new URL(tab.url).host;}catch{ /* Not readable without access. */ }
+  const lost=closed||!host;
+  if(!lost)sourceName=clean(tab.title)||host;
+  const name=sourceName||'Form tab';
+  const place=tab?'Tab '+(tab.index+1)+(tab.windowId===ownWindow?'':' in another window'):'';
+  $('source').hidden=false;$('source').classList.toggle('lost',lost);
+  $('source').firstElementChild.textContent=(closed?'Closed: ':lost?'No access: ':'Filling: ')+name;
+  $('source').firstElementChild.title=name;
+  $('source').lastElementChild.textContent=[place,host].filter(Boolean).join(' · ');
+  document.title=(closed?'Closed · ':lost?'No access · ':tab.index+1+' · ')+name+' | Dastavez';
+}
+let ownWindow=null;
+async function refreshSource(){
+  const tab=await api.tabs.get(sourceId).catch(()=>null);
+  ownWindow=(await api.tabs.getCurrent())?.windowId;
+  if(tab)showSource(tab);else sourceClosed();
+}
+function sourceClosed(){
+  showSource(null,true);
+  scanVersion++;
+  $('reviewList').replaceChildren();$('copies').replaceChildren();$('fillSummary').hidden=true;
+  $('origin').textContent='The form tab was closed. Your details and files are still here.';
+  $('apply').disabled=true;$('goto').hidden=true;
+}
+$('detach').onclick=safe(async()=>{
+  const [tab]=await api.tabs.query({active:true,currentWindow:true});
+  // One full tab per form. Opening it twice returns to the first.
+  const open=(await api.tabs.query({})).find(t=>{
+    try{const url=new URL(t.url);return url.origin+url.pathname===api.runtime.getURL('popup.html')&&url.searchParams.get('tab')===String(tab.id);}catch{return false;}
+  });
+  if(open){
+    await api.tabs.update(open.id,{active:true});
+    await api.windows.update(open.windowId,{focused:true});
+  }else{
+    await draftJob; // Unsaved details move across with the view.
+    if(dirty){
+      const {draft}=await memory().get('draft');
+      await memory().set({['draft:'+tab.id]:draft});
+      dropDraft();await draftJob;
+    }
+    const params=new URLSearchParams({tab:tab.id,panel});
+    await api.tabs.create({url:api.runtime.getURL('popup.html?'+params),index:tab.index+1,openerTabId:tab.id});
+  }
+  window.close();
+});
+$('goto').onclick=safe(async()=>{
+  const tab=await api.tabs.update(sourceId,{active:true});
+  await api.windows.update(tab.windowId,{focused:true});
+});
+// Called once every script is loaded.
+function startDetached(){
+  if(sourceId===null)return;
+  document.body.classList.add('portable','detached');
+  safe(refreshSource)();
+  api.tabs.onRemoved.addListener(id=>{if(id===sourceId)sourceClosed();});
+  // Titles change while loading, and positions change as tabs move.
+  let queued;
+  const soon=()=>{clearTimeout(queued);queued=setTimeout(safe(refreshSource),100);};
+  api.tabs.onUpdated.addListener(id=>{if(id===sourceId)soon();});
+  for(const event of ['onMoved','onAttached','onCreated','onRemoved'])api.tabs[event].addListener(soon);
+  addEventListener('focus',soon);
+  api.tabs.onUpdated.addListener((id,change)=>{
+    if(id!==sourceId||change.status!=='complete'||!data||panel!==0||filling)return;
+    // Never throw away choices the person already made.
+    if(touched())note('The form page changed. Scan again before filling.');
+    else safe(scan)();
+  });
+  // Unlike the popup this page stays open, so activity extends the lock timer.
+  let last=Date.now();
+  for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{
+    if(data&&Vault.encrypted()&&Date.now()-last>30000){last=Date.now();safe(remember)();}
+  });
+}
+globalThis.chrome?.storage?.onChanged.addListener((changes,area)=>{
+  if(area==='session'&&changes.unlocked&&!changes.unlocked.newValue&&data&&!locked&&Vault.encrypted()&&keepMinutes()){
+    locked=true;clearView();location.reload();
+  }
+});
